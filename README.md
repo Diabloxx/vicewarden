@@ -1,0 +1,112 @@
+# Unscripted RP panel
+
+A web panel for [SixM](https://sixm.win) servers on Linux and Windows, in the spirit of txAdmin. It is a community project,
+not made by or affiliated with SixM or txAdmin.
+
+- **Setup guide:** installs a [SixM server](https://github.com/PlaySixM/server) for you, or joins the panel to one that is
+  already on the machine
+- **Dashboard:** players over time, why players left, uptime, memory, CPU and tick time
+- **Server control:** start, stop, restart with an in-game countdown, kick everyone, announce, and daily restarts you can skip once
+- **Live console** with saved commands, and a **server log** of joins, leaves and refusals
+- **Players:** every account with its characters, money and vehicles, plus a history of kicks and bans
+- **Player drops:** expected and unexpected leaves by hour or day
+- **Allowlist, admins and in-game staff**
+- **Resources:** start, stop, restart, and edit their files
+- **Config editor** for `server.toml` and `gameplay.toml`, which are checked before they are kept
+- **Backups** of the world, by hand or daily, with restore
+- **Diagnostics, panel log and action log**
+
+## Start
+
+You need [Node.js](https://nodejs.org/) 22.13 or newer. There are no npm packages to install.
+
+| | Run |
+|---|---|
+| Linux | `./start-panel.sh` |
+| Windows | Double-click `start-panel.cmd` |
+
+Open http://127.0.0.1:40150 and enter the setup PIN from the terminal. The guide then asks where SixM should run:
+
+| Choice | What happens |
+|---|---|
+| **A SixM server that is already here** | The guide lists the ones it finds, and you can enter a folder. The world, settings and resources stay as they are. |
+| **Linux** or **Windows** | The panel downloads SixM from downloads.sixm.win, checks it, creates the world and runs it. |
+| **Linux service** | SixM and the panel both start with the machine. See below. |
+| **Pterodactyl** | Uses SixM's own egg. Pterodactyl runs the server then, so this panel cannot manage it. |
+
+SixM has no Docker image and no ARM version yet. It needs Windows x64 with the
+[Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe), or Linux x64 with glibc 2.39 or newer (Ubuntu 24.04,
+Debian 13).
+
+A server that the panel runs starts and stops with the panel. It comes back by itself after a crash.
+
+## Linux service
+
+For a server that should always be on, or when SixM was installed with its own Linux installer (`/srv/sixm`):
+
+```bash
+sudo ./install.sh
+```
+
+This installs the panel next to the SixM service and turns on SixM's management API on `127.0.0.1`. **That restarts the game
+server once.** If the server does not come back up, the installer restores the old settings. If SixM is not installed yet, it
+offers to run SixM's installer first. Accounts you made while trying the panel from this folder move along.
+
+| Option | Default | |
+|---|---|---|
+| `--name "..."` | `Unscripted RP` on the first run | Server name to set |
+| `--bind <ip>` | `127.0.0.1` | Address the panel listens on |
+| `--port <port>` | `40150` | Port the panel listens on |
+| `--install-sixm` | | Installs SixM too, without asking. Takes `--description`, `--max-players`, `--game-port` and `--public-address` |
+| `--uninstall [--purge]` | | Removes the panel; `--purge` also deletes its accounts and history |
+
+To update the panel, pull the new version and run `sudo ./install.sh` again. It keeps the address, the accounts and the server's
+name.
+
+## Reach it from other machines
+
+The panel speaks plain HTTP, so do not open its port to the internet. Choose one:
+
+- **SSH tunnel:** `ssh -L 40150:127.0.0.1:40150 you@server`, then open http://127.0.0.1:40150
+- **Tailscale or another VPN:** let the panel listen on the machine's VPN address, with `sudo ./install.sh --bind <address>` or
+  `PANEL_BIND=<address> ./start-panel.sh`
+- **HTTPS reverse proxy or Cloudflare Tunnel** to `http://127.0.0.1:40150`. Pass the original `Host` header on, and set
+  `X-Forwarded-Proto: https`. Add an access rule in front if you can.
+
+## Roles
+
+| | Moderator | Admin | Owner |
+|---|---|---|---|
+| See the server, kick, ban, announce | yes | yes | yes |
+| Start, stop, restart, resources, logs, allowlist, make backups | | yes | yes |
+| Console commands, settings, files, in-game staff, money, restore and download backups, admins | | | yes |
+
+Panel roles are separate from in-game staff, which you set on the Admins page.
+
+## How it works
+
+| Job | SixM run by the panel | SixM as a Linux service |
+|---|---|---|
+| Status, players, bans, resources, commands | SixM's management API on `127.0.0.1` | the same |
+| In-game staff | The server's console, because roles set through the API are stored as website entries that the sixm.win dashboard may overwrite | the same, through `/run/sixm/console` |
+| Start, stop, restart, update | SixM's own start script and stop file | systemd, allowed for exactly those actions by a polkit rule |
+| Log | The server's output | `journalctl -u sixm.service` |
+| Player list | Read-only from `state/gameplay.db` | the same |
+| Panel data | `data/panel` in this folder | `/var/lib/unscripted-panel` |
+
+Settings from the environment: `PANEL_PORT`, `PANEL_BIND`, and `PANEL_HOME` for the data folder.
+
+Good to know:
+
+- SixM only reports that a connection was lost, so a crashed game and a bad network look the same under Player drops.
+- SixM cannot message a single player, so there are no warnings, only kicks and bans.
+- World backups hold the database only. Also keep a private copy of the whole `sixm-data` folder, which includes `state/tls`, the
+  server's identity.
+- A restart countdown is forgotten if the panel itself restarts before it ends.
+- Forgot every owner password? Stop the panel, delete `users.json` from the panel data, and start it again. It makes a new setup
+  PIN, in `setup-pin` next to it. All panel accounts have to be made again.
+
+## Development
+
+`npm test` runs the unit tests. `npm run test:install` downloads SixM, installs it in a temporary folder and takes it through
+start, stop, backup, restore and a crash. GitHub Actions runs both on Linux and Windows.

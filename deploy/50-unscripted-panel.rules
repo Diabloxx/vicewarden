@@ -1,0 +1,8 @@
+// Lets the panel (user sixm) start, stop and restart the SixM server and run its update check. Nothing else.
+polkit.addRule(function (action, subject) {
+    if (action.id !== "org.freedesktop.systemd1.manage-units" || subject.user !== "sixm") return polkit.Result.NOT_HANDLED;
+    var unit = action.lookup("unit"), verb = action.lookup("verb");
+    if (unit === "sixm.service" && (verb === "start" || verb === "stop" || verb === "restart")) return polkit.Result.YES;
+    if (unit === "sixm-update.service" && verb === "start") return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});

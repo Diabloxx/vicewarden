@@ -1,0 +1,15 @@
+{
+  "name": "unscripted-panel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A web panel for SixM servers",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "test:install": "node scripts/install-test.mjs"
+  }
+}

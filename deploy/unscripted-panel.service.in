@@ -1,0 +1,30 @@
+[Unit]
+Description=Unscripted RP web panel
+After=network.target sixm.service
+
+[Service]
+User=sixm
+Group=sixm
+# Reads the game server's log.
+SupplementaryGroups=systemd-journal
+StateDirectory=unscripted-panel
+StateDirectoryMode=0700
+WorkingDirectory=/opt/unscripted-panel
+Environment=PANEL_MODE=systemd PANEL_BIND=@BIND@ PANEL_PORT=@PORT@ NODE_NO_WARNINGS=1
+ExecStart=@NODE@ /opt/unscripted-panel/server.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/sixm/sixm-data
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
