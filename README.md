@@ -25,7 +25,7 @@ You need [Node.js](https://nodejs.org/) 22.13 or newer. There are no npm package
 | Linux | `./start-panel.sh` |
 | Windows | Double-click `start-panel.cmd` |
 
-Open http://127.0.0.1:40150 and enter the setup PIN from the terminal. The guide then asks where SixM should run:
+Open one of the addresses it prints and enter the setup PIN from the terminal. The guide then asks where SixM should run:
 
 | Choice | What happens |
 |---|---|
@@ -55,7 +55,7 @@ offers to run SixM's installer first. Accounts you made while trying the panel f
 | Option | Default | |
 |---|---|---|
 | `--name "..."` | `Unscripted RP` on the first run | Server name to set |
-| `--bind <ip>` | `127.0.0.1` | Address the panel listens on |
+| `--bind <address>` | `private` | One address to listen on, or `private`. See below |
 | `--port <port>` | `40150` | Port the panel listens on |
 | `--install-sixm` | | Installs SixM too, without asking. Takes `--description`, `--max-players`, `--game-port` and `--public-address` |
 | `--uninstall [--purge]` | | Removes the panel; `--purge` also deletes its accounts and history |
@@ -65,13 +65,16 @@ name.
 
 ## Reach it from other machines
 
-The panel speaks plain HTTP, so do not open its port to the internet. Choose one:
+The panel answers on this machine, the local network and VPNs such as Tailscale: `http://<address of the server>:40150`. It
+refuses connections from public addresses. If another device cannot open it, allow the port in the server's firewall for your
+local network only, for example `sudo ufw allow from 192.168.0.0/16 to any port 40150 proto tcp`.
 
-- **SSH tunnel:** `ssh -L 40150:127.0.0.1:40150 you@server`, then open http://127.0.0.1:40150
-- **Tailscale or another VPN:** let the panel listen on the machine's VPN address, with `sudo ./install.sh --bind <address>` or
-  `PANEL_BIND=<address> ./start-panel.sh`
-- **HTTPS reverse proxy or Cloudflare Tunnel** to `http://127.0.0.1:40150`. Pass the original `Host` header on, and set
-  `X-Forwarded-Proto: https`. Add an access rule in front if you can.
+The panel speaks plain HTTP. Do not forward its port on your router. For access over the internet, use Tailscale or another
+VPN, or an HTTPS reverse proxy or Cloudflare Tunnel on the server that points to `http://127.0.0.1:40150`. A proxy has to pass
+the original `Host` header on and set `X-Forwarded-Proto: https`. Add an access rule in front if you can.
+
+To listen on one address only, use `sudo ./install.sh --bind <address>` or `PANEL_BIND=<address> ./start-panel.sh`. With
+`127.0.0.1` only this machine can reach the panel. An address you choose here is open to everyone who can reach it.
 
 ## Roles
 

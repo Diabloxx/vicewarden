@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs or updates the panel as a Linux service, for a SixM server that runs as a service too.
 #
-#   sudo ./install.sh [--name "Unscripted RP"] [--bind 127.0.0.1] [--port 40150]
+#   sudo ./install.sh [--name "Unscripted RP"] [--bind <address>] [--port 40150]
 #   sudo ./install.sh --install-sixm [--description TEXT] [--max-players N] [--game-port N] [--public-address HOST]
 #       also installs SixM first, with SixM's own installer, when it is not on this machine
 #   sudo ./install.sh --uninstall [--purge]     --purge also deletes panel accounts, history and its log
@@ -40,9 +40,9 @@ fi
 
 # Keep the address of an earlier install unless told otherwise.
 old() { sed -n "s/^Environment=.*$1=\([^ ]*\).*/\1/p" "$UNIT" 2>/dev/null || true; }
-BIND=${BIND:-$(old PANEL_BIND)}; BIND=${BIND:-127.0.0.1}
+BIND=${BIND:-$(old PANEL_BIND)}; BIND=${BIND:-private}
 PORT=${PORT:-$(old PANEL_PORT)}; PORT=${PORT:-40150}
-[[ $BIND =~ ^[0-9a-fA-F.:]+$ ]] || die "--bind must be an IP address"
+[[ $BIND = private || $BIND =~ ^[0-9a-fA-F.:]+$ ]] || die "--bind must be an IP address, or private"
 [[ $PORT =~ ^[0-9]+$ ]] && [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ] || die "--port must be 1024 to 65535"
 NODE=$(PATH=/usr/local/bin:/usr/bin:/bin command -v node) || die "Node.js 22.13 or newer is needed in /usr/bin or /usr/local/bin"
 "$NODE" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' || die "Node.js 22.13 or newer is needed (this is $("$NODE" -v))"
@@ -113,11 +113,15 @@ systemctl daemon-reload
 systemctl enable --quiet vicewarden
 systemctl restart vicewarden
 [[ $BIND == *:* ]] && HOST="[$BIND]" || HOST=$BIND
-[ "$BIND" = 0.0.0.0 ] && LOCAL=127.0.0.1 || LOCAL=$HOST
+case $BIND in private|0.0.0.0|::) LOCAL=127.0.0.1 ;; *) LOCAL=$HOST ;; esac
 for _ in $(seq 1 40); do curl -fsS -m 2 "http://$LOCAL:$PORT/api/me" > /dev/null 2>&1 && UP=1 && break; sleep 0.5; done
 [ "${UP:-0}" = 1 ] || { journalctl -u vicewarden -n 20 --no-pager -o cat >&2; die "the panel did not start"; }
 
 echo
-echo "The panel is running: http://$LOCAL:$PORT"
+echo "The panel is running. Open it at:"
+"$NODE" -e 'import(process.argv[1]).then((m) => m.addresses(process.argv[2], process.argv[3]).forEach((a) => console.log(`  ${a}`)))' "$APP/lib/network.js" "$BIND" "$PORT"
 [ ! -f "$STATE/setup-pin" ] || echo "Setup PIN for the first sign-in: $(cat "$STATE/setup-pin")"
-[ "$BIND" = 127.0.0.1 ] && echo "It answers on this machine only. The README explains how to reach it from elsewhere." || true
+if [ "$BIND" != 127.0.0.1 ] && systemctl is-active --quiet ufw; then
+    echo "The ufw firewall is on. If another device cannot open the panel, allow your local network, for example:"
+    echo "  sudo ufw allow from 192.168.0.0/16 to any port $PORT proto tcp"
+fi

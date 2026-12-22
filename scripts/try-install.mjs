@@ -28,7 +28,7 @@ function start() {
   panel.gone = new Promise((r) => panel.once('exit', r));
   for (const s of [panel.stdout, panel.stderr]) s.on('data', (d) => { output += d; });
 }
-const mine = async () => (await detect.running()).filter((p) => path.relative(p.data, path.join(home, 'sixm-data')) === '');
+const mine = () => detect.runningIn(path.join(home, 'sixm-data'));
 const servers = async () => (await mine()).length;
 const signIn = () => until('sign-in', () => post('login', { name: 'tester', password }));
 const running = () => get('state').then((s) => s.api);

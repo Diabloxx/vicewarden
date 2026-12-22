@@ -3,6 +3,7 @@ import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { addresses, isPrivate } from './lib/network.js';
 import { env } from './lib/env.js';
 import { HttpError, fail, text } from './lib/util.js';
 import * as auth from './lib/auth.js';
@@ -246,9 +247,18 @@ records.open();
 await sixm.followLog();
 await ops.startOps();
 server.on('error', (err) => { console.error(err.code === 'EADDRINUSE' ? `Port ${env.port} is in use. Is the panel already running? Set PANEL_PORT to use another port.` : err.message); process.kill(process.pid, 'SIGTERM'); });
-server.listen(env.port, env.bind, () => {
-  console.log(`ViceWarden on http://${env.bind}:${env.port}`);
-  if (pin) console.log(`First start: open that address in your browser and enter setup PIN ${pin}`);
+if (env.bind === 'private') {
+  const told = new Set();
+  server.on('connection', (socket) => {
+    const ip = socket.remoteAddress;
+    if (isPrivate(ip)) return;
+    socket.destroy();
+    if (ip && told.size < 20 && !told.has(ip)) { told.add(ip); console.error(`Refused a connection from ${ip}: the panel only answers private networks.`); }
+  });
+}
+server.listen({ port: env.port, ...(env.bind !== 'private' && { host: env.bind }) }, () => {
+  console.log(`ViceWarden is running. Open it at:\n${addresses(env.bind, env.port).map((a) => `  ${a}`).join('\n')}`);
+  if (pin) console.log(`First start: enter setup PIN ${pin}`);
 });
 let closing = false;
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
