@@ -3,7 +3,7 @@ import { S, can, online } from '/store.js';
 import { icon } from '/icons.js';
 import { ask, button, bytes, copy, donut, fill, get, h, heatLegend, legend, lineChart, plural, post, select, span, stackChart, table, toast, tr, when } from '/ui.js';
 import { profile } from '/players.js';
-import { updatePanel } from '/updates.js';
+import { updatePanel, updateSixm } from '/updates.js';
 
 // Fixed order and colour per cause, everywhere.
 export const CAUSES = [['left', 'Left'], ['kick', 'Kicked'], ['server', 'Server closed'], ['timeout', 'Timed out'], ['lost', 'Connection lost']];
@@ -52,9 +52,7 @@ export function dashboard() {
       p?.latest && can('users') && h('div', { class: 'note' }, h('span', {}, `ViceWarden ${p.latest} is available. You run ${p.current}. `, h('a', { href: p.page, target: '_blank', rel: 'noreferrer' }, 'What is new'), p.error && h('span', { class: 'wrap' }, ` The last update did not work: ${p.error}`)), button('Update', updatePanel, 'small')),
       x && x.health.status !== 'ok' && h('div', { class: 'note warn' }, `Server health: ${x.health.reasons.join('; ') || x.health.status}`),
       recent.length > 0 && h('div', { class: 'note bad' }, `${plural(x.errors.total, 'error')} since the start.`, can('log') && h('a', { class: 'button small', href: '#/console' }, 'Open console')),
-      v && v.latest && v.latest !== v.current && !v.pinned && h('div', { class: 'note' },
-        h('span', {}, `SixM ${v.latest} is available. You run ${v.current}. ${v.auto ? 'It installs by itself within the hour once nobody is playing.' : v.service ? 'Auto-update is off. Run sudo sixm update on the server to install it.' : ''}`),
-        (v.auto || !v.service) && can('server.control') && button('Install now', () => ask({ title: `Update to ${v.latest}`, confirm: 'Install update', text: 'The server restarts during the update. Nothing is installed while someone is playing. The world is backed up first.', submit: () => post('server/update').then((r) => { S.loadInfo(); return r.version ? `Updated to SixM ${r.version}` : 'Update started. The console shows when the server is back.'; }) }), 'small')));
+      v?.latest && !v.pinned && h('div', { class: 'note' }, h('span', {}, `SixM ${v.latest} is available. You run ${v.current}. ${v.auto ? 'It installs by itself within the hour once nobody is playing. ' : ''}`, h('a', { href: `https://github.com/PlaySixM/server/releases/tag/v${v.latest}`, target: '_blank', rel: 'noreferrer' }, 'What is new'), v.problem && h('span', { class: 'wrap' }, ` The last update did not work: ${v.problem}`)), can('server.control') && button('Update', updateSixm, 'small')));
   }
   fill(causes, h('h2', {}, 'Why players left (6 h)'), h('p', { class: 'empty' }, 'Loading'));
   load(); onState();

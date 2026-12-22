@@ -1,4 +1,4 @@
-// Installs SixM and the panel as Linux services on a throwaway machine, and updates the panel with the button.
+// Installs SixM and the panel as Linux services on a throwaway machine, and updates both with the button.
 // It changes the whole system, so it only runs in GitHub Actions.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -9,6 +9,8 @@ import { client, fakeGitHub, until } from './fake-release.mjs';
 
 if (process.env.GITHUB_ACTIONS !== 'true' || process.getuid() !== 0) { console.error('This test only runs as root in GitHub Actions.'); process.exit(1); }
 const root = path.resolve(import.meta.dirname, '..'), work = await fs.mkdtemp(path.join(os.tmpdir(), 'panel-service-')), password = 'only for this test';
+const OLD = '0.2.43.1', NEW = (await (await fetch('https://downloads.sixm.win/server/latest.txt')).text()).trim();
+process.env.SIXM_VERSION = OLD; // for SixM's own installer
 const sh = (cmd, ...args) => { const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8' }); return { code: r.status, out: (r.stdout + r.stderr).trim() }; };
 const must = (cmd, ...args) => { const r = sh(cmd, ...args); assert.equal(r.code, 0, `${cmd} ${args.join(' ')}\n${r.out}`); return r.out; };
 const pid = (unit) => must('systemctl', 'show', unit, '-p', 'MainPID', '--value');
@@ -28,9 +30,27 @@ try {
   assert.notEqual(pid('sixm'), before);
   console.log('ok   backup, in-game staff, addresses, restart');
 
-  for (const args of [['stop', 'vicewarden'], ['start', 'systemd-timesyncd'], ['stop', 'vicewarden-update']]) assert.notEqual(sh('runuser', '-u', 'sixm', '--', 'systemctl', '--no-ask-password', ...args).code, 0, args.join(' '));
+  for (const args of [['stop', 'vicewarden'], ['start', 'systemd-timesyncd'], ['stop', 'vicewarden-update'], ['stop', 'vicewarden-sixm-update'], ['start', 'sixm-update']]) assert.notEqual(sh('runuser', '-u', 'sixm', '--', 'systemctl', '--no-ask-password', ...args).code, 0, args.join(' '));
   assert.notEqual(sh('runuser', '-u', 'sixm', '--', 'touch', '/opt/vicewarden/x').code, 0);
   console.log('ok   the panel user cannot touch other services or the panel files');
+
+  must('sixm', 'auto-update', 'off');
+  const versions = async () => (await panel.get('info')).versions, dropIn = '/etc/systemd/system/vicewarden-sixm-update.service.d';
+  assert.equal((await panel.post('server/check')).latest, NEW);
+  await fs.mkdir(dropIn, { recursive: true });
+  await fs.writeFile(`${dropIn}/test.conf`, '[Service]\nEnvironment=SIXM_DOWNLOADS=file:///nowhere\n');
+  must('systemctl', 'daemon-reload');
+  await assert.rejects(panel.post('server/update', { minutes: 0 }), /could not read/);
+  assert.match((await versions()).problem, /could not read/);
+  assert.equal((await versions()).current, OLD);
+  await fs.rm(dropIn, { recursive: true });
+  must('systemctl', 'daemon-reload');
+  assert.deepEqual(await panel.post('server/update', { minutes: 0 }), { version: NEW, now: true });
+  assert.deepEqual(await versions().then((v) => [v.current, v.latest, v.problem]), [NEW, null, '']);
+  assert.equal((await panel.get('state')).api, true);
+  assert.equal((await panel.get('settings')).name, 'Test RP');
+  await assert.rejects(panel.post('server/update', { minutes: 0 }), /newest version/);
+  console.log(`ok   the button updates SixM ${OLD} to ${NEW}, also with auto-update off`);
 
   const gh = await fakeGitHub(40999, work);
   for (const unit of ['vicewarden', 'vicewarden-update']) {
@@ -64,5 +84,5 @@ try {
   assert.notEqual(sh('systemctl', 'cat', 'vicewarden').code === 0 && sh('test', '-e', '/opt/vicewarden').code, 0);
   assert.equal(pid('sixm'), game);
   console.log('ok   uninstall leaves the game server alone\nPASS');
-} catch (err) { bad = true; console.error(err); for (const u of ['vicewarden', 'vicewarden-update', 'sixm']) console.error(`--- ${u}\n${sh('journalctl', '-u', u, '-n', '40', '-o', 'cat', '--no-pager').out}`); }
+} catch (err) { bad = true; console.error(err); for (const u of ['vicewarden', 'vicewarden-update', 'vicewarden-sixm-update', 'sixm']) console.error(`--- ${u}\n${sh('journalctl', '-u', u, '-n', '40', '-o', 'cat', '--no-pager').out}`); }
 process.exit(bad ? 1 : 0);

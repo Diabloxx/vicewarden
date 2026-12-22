@@ -8,7 +8,7 @@ import { allowlistPage, historyPage, playersPage, profile } from '/players.js';
 import { consolePage, resourcesPage, serverLogPage } from '/live.js';
 import { backupsPage, configPage, settingsPage } from '/settings.js';
 import { actionLogPage, adminsPage, changePassword, diagnosticsPage, panelLogPage } from '/system.js';
-import { checkPanel } from '/updates.js';
+import { WARNINGS, checkUpdates } from '/updates.js';
 
 const app = document.getElementById('app');
 let page = null, stream = null, controls, nav, main, roster, shown = '';
@@ -46,7 +46,7 @@ const announce = () => ask({ title: 'Announce to everyone', confirm: 'Send annou
 const restart = () => ask({
   title: 'Restart the server', confirm: 'Restart',
   text: count() ? `${plural(count(), 'player')} online. They see the countdown in game.` : 'Nobody is online, so the server restarts right away.',
-  fields: [field('When', select({ name: 'minutes' }, [[0, 'Now'], [1, 'In 1 minute'], [5, 'In 5 minutes'], [10, 'In 10 minutes'], [15, 'In 15 minutes'], [30, 'In 30 minutes'], [60, 'In 1 hour']], count() ? 5 : 0)), reason()],
+  fields: [field('When', select({ name: 'minutes' }, WARNINGS, count() ? 5 : 0)), reason()],
   submit: (v) => post('server/restart', { minutes: Number(v.minutes), reason: v.reason }).then((r) => (r.now ? 'Server restarted' : 'Countdown started')),
 });
 const stop = () => ask({ title: 'Stop the server', confirm: 'Stop server', danger: true, text: `Everyone is disconnected and nobody can join until you start it again. ${plural(count(), 'player')} online.`, fields: [reason()], submit: (v) => post('server/stop', v).then(() => 'Server stopped') });
@@ -129,11 +129,11 @@ function connect() {
   stream?.close();
   stream = new EventSource('/api/events');
   stream.addEventListener('state', (e) => {
-    const before = S.state?.unit.active + S.state?.api;
+    const before = S.state?.unit.active + S.state?.api + S.state?.busy;
     S.state = JSON.parse(e.data);
     drawControls(); roster.draw();
     page?.onState?.();
-    if (before !== S.state.unit.active + S.state.api) S.loadInfo();
+    if (before !== S.state.unit.active + S.state.api + S.state.busy) S.loadInfo();
   });
   let first = true;
   stream.addEventListener('log', (e) => {
@@ -160,7 +160,7 @@ async function boot() {
   fill(app, h('div', { class: 'shell' },
     h('header', { class: 'top' }, h('button', { type: 'button', class: 'burger tool', 'aria-label': 'Menu', onclick: () => app.querySelector('.shell').classList.toggle('open') }, icon('menu')), brand(),
       h('nav', { 'aria-label': 'Panel' }, pages.filter((p) => !p[4]).map(link), h('div', { class: 'system', hidden: !system.length }, menu('', 'System', system.map(link)))),
-      menu('account', S.me.name, [button('Change password', () => { closeMenus(); changePassword(); }), can('users') && button('Check for updates', () => { closeMenus(); checkPanel(); }), button('Sign out', () => post('logout').finally(signedOut))])),
+      menu('account', S.me.name, [button('Change password', () => { closeMenus(); changePassword(); }), can('server.control') && button('Check for updates', () => { closeMenus(); checkUpdates(); }), button('Sign out', () => post('logout').finally(signedOut))])),
     h('div', { class: 'left' }, nav, controls, version), main, roster.el));
   shown = location.hash;
   route(); roster.draw();

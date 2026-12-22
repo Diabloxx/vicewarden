@@ -37,7 +37,7 @@ const routes = {
   'GET /api/history': ['view', () => ops.getHistory()],
   'GET /api/info': ['view', async () => {
     const [join, versions, registration, settings] = await Promise.all([world.joinInfo(), world.versions(), world.registration(), world.readSettings()]);
-    return { join, versions, registration, settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    return { join, versions: { ...versions, problem: ops.updateProblem }, registration, settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   }],
 
   'POST /api/server/start': ['server.control', () => ops.power('start'), 'server.start'],
@@ -46,10 +46,12 @@ const routes = {
   'POST /api/server/cancel': ['server.control', () => ops.cancelCountdown(), 'server.restart.cancel'],
   'POST /api/server/skip': ['server.control', ({ body }) => ops.skipNext(body.on === true), 'server.restart.skip'],
   'POST /api/server/maintenance': ['server.control', async ({ body }) => result(await sixm.command(body.on ? 'maintenance on' : 'maintenance off')), 'server.maintenance'],
-  'POST /api/server/update': ['server.control', () => {
-    if (env.mode === 'systemd') return sixm.update();
-    if (ops.state.players.length) fail(409, 'Someone is playing. Update when nobody is online.');
-    return ops.whileBusy('Updating SixM', async () => { const version = await sixm.update(); if (!(await sixm.waitUp())) fail(502, 'SixM was updated, but the server did not come up. The console shows why.'); return { version }; });
+  'POST /api/server/check': ['server.control', () => world.versions(true)],
+  'POST /api/server/update': ['server.control', async ({ body, user }) => {
+    const v = await world.versions(true);
+    if (v.pinned) fail(409, `This server is set to stay on SixM ${v.pinned}, in /etc/sixm/sixm.env`);
+    if (!v.latest) fail(409, `SixM ${v.current} is the newest version`);
+    return { version: v.latest, ...(await ops.restartIn(minutes(body.minutes), `Update to SixM ${v.latest}`, user.name, { updating: true })) };
   }, 'server.update'],
   'POST /api/announce': ['announce', async ({ body }) => result(await sixm.command('announce', text(body.message, 'Message', { min: 1, max: 250 }))), 'announce'],
 

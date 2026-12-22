@@ -10,7 +10,7 @@
 # The first run turns on SixM's management API on 127.0.0.1, which needs one restart of the game server.
 set -euo pipefail
 APP=/opt/vicewarden STATE=/var/lib/vicewarden DATA=/srv/sixm/sixm-data
-UNIT=/etc/systemd/system/vicewarden.service UPDATER=/etc/systemd/system/vicewarden-update.service RULES=/etc/polkit-1/rules.d/50-vicewarden.rules
+UNIT=/etc/systemd/system/vicewarden.service UPDATER=/etc/systemd/system/vicewarden-update.service SIXM_UPDATER=/etc/systemd/system/vicewarden-sixm-update.service RULES=/etc/polkit-1/rules.d/50-vicewarden.rules
 NAME="" BIND="" PORT="" UPDATE=0 UNINSTALL=0 PURGE=0 SIXM=0 SIXM_ARGS=()
 die() { echo "error: $*" >&2; exit 1; }
 while [ $# -gt 0 ]; do
@@ -31,7 +31,7 @@ done
 
 if [ "$UNINSTALL" = 1 ]; then
     systemctl disable --quiet --now vicewarden 2>/dev/null || true
-    rm -f "$UNIT" "$UPDATER" "$RULES"
+    rm -f "$UNIT" "$UPDATER" "$SIXM_UPDATER" "$RULES"
     rm -rf "$APP"
     systemctl daemon-reload
     [ "$PURGE" = 0 ] || rm -rf "$STATE"
@@ -72,7 +72,7 @@ KEEP=$(mktemp -d)
 trap 'rm -rf "$KEEP" ${SCRIPT:+"$SCRIPT"}' EXIT
 if [ -f "$UNIT" ] && systemctl is-active --quiet vicewarden; then
     cp -a "$APP" "$KEEP/app"
-    for f in "$UNIT" "$UPDATER" "$RULES"; do [ ! -f "$f" ] || cp -a "$f" "$KEEP/"; done
+    for f in "$UNIT" "$UPDATER" "$SIXM_UPDATER" "$RULES"; do [ ! -f "$f" ] || cp -a "$f" "$KEEP/"; done
 fi
 
 echo "Copying the panel to $APP"
@@ -124,6 +124,7 @@ install -d -m 750 /etc/polkit-1/rules.d
 install -m 644 "$SRC/deploy/50-vicewarden.rules" "$RULES"
 sed -e "s|@BIND@|$BIND|; s|@PORT@|$PORT|; s|@NODE@|$NODE|" "$SRC/deploy/vicewarden.service.in" > "$UNIT"
 sed -e "s|@NODE@|$NODE|" "$SRC/deploy/vicewarden-update.service.in" > "$UPDATER"
+install -m 644 "$SRC/deploy/vicewarden-sixm-update.service.in" "$SIXM_UPDATER"
 systemctl daemon-reload
 systemctl enable --quiet vicewarden
 systemctl restart vicewarden
@@ -142,8 +143,8 @@ if ! panel_up; then
     [ -d "$KEEP/app" ] || die "the panel did not start"
     rm -rf "$APP"
     cp -a "$KEEP/app" "$APP"
-    rm -f "$UPDATER"
-    for f in "$UNIT" "$UPDATER" "$RULES"; do [ ! -f "$KEEP/${f##*/}" ] || cp -a "$KEEP/${f##*/}" "$f"; done
+    rm -f "$UPDATER" "$SIXM_UPDATER"
+    for f in "$UNIT" "$UPDATER" "$SIXM_UPDATER" "$RULES"; do [ ! -f "$KEEP/${f##*/}" ] || cp -a "$KEEP/${f##*/}" "$f"; done
     systemctl daemon-reload
     systemctl restart vicewarden
     panel_up || die "the new version did not start, and neither did the old one. See: journalctl -u vicewarden"
@@ -155,7 +156,7 @@ echo
 echo "The panel is running. Open it at:"
 "$NODE" -e 'import(process.argv[1]).then((m) => m.addresses(process.argv[2], process.argv[3]).forEach((a) => console.log(`  ${a}`)))' "$APP/lib/network.js" "$BIND" "$PORT"
 [ ! -f "$STATE/setup-pin" ] || echo "Setup PIN for the first sign-in: $(cat "$STATE/setup-pin")"
-if [ "$BIND" != 127.0.0.1 ] && systemctl is-active --quiet ufw; then
+if [ "$BIND" != 127.0.0.1 ] && command -v ufw > /dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
     echo "The ufw firewall is on. If another device cannot open the panel, allow your local network:"
     NETS=$(ip -o -4 route show proto kernel scope link 2>/dev/null | awk '$3 !~ /^(docker|br-|veth|virbr|tailscale|tun|wg)/ && $1 ~ /\// && !seen[$1]++ {print $1}') || true
     for net in ${NETS:-192.168.0.0/16}; do echo "  sudo ufw allow from $net to any port $PORT proto tcp"; done

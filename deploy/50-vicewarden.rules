@@ -1,9 +1,8 @@
-// Lets the panel (user sixm) start, stop and restart the SixM server, run its update check, and update itself. Nothing else.
+// Lets the panel (user sixm) start, stop and restart the SixM server, update it, and update itself. Nothing else.
 polkit.addRule(function (action, subject) {
     if (action.id !== "org.freedesktop.systemd1.manage-units" || subject.user !== "sixm") return polkit.Result.NOT_HANDLED;
     var unit = action.lookup("unit"), verb = action.lookup("verb");
     if (unit === "sixm.service" && (verb === "start" || verb === "stop" || verb === "restart")) return polkit.Result.YES;
-    if (unit === "vicewarden-update.service" && verb === "start") return polkit.Result.YES;
-    if (unit === "sixm-update.service" && verb === "start") return polkit.Result.YES;
+    if ((unit === "vicewarden-update.service" || unit === "vicewarden-sixm-update.service") && verb === "start") return polkit.Result.YES;
     return polkit.Result.NOT_HANDLED;
 });

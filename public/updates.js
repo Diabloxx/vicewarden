@@ -1,15 +1,30 @@
-// Updates of ViceWarden itself.
-import { S } from '/store.js';
-import { ask, button, fill, get, h, post, toast } from '/ui.js';
+// Updates of SixM and of ViceWarden itself.
+import { S, can } from '/store.js';
+import { ask, button, field, fill, get, h, plural, post, select, toast } from '/ui.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function checkPanel() {
-  try {
-    S.panel = await post('panel/check');
-    if (S.panel.latest) return updatePanel();
-    toast(`ViceWarden ${S.panel.current} is the newest version`);
-  } catch (err) { toast(err.message, true); }
+export async function checkUpdates() {
+  const [sixm, panel] = await Promise.allSettled([can('server.control') && post('server/check'), can('users') && post('panel/check')]);
+  if (panel.value) S.panel = panel.value;
+  await S.loadInfo();
+  for (const r of [sixm, panel]) if (r.status === 'rejected') toast(r.reason.message, true);
+  if (sixm.value?.latest && !sixm.value.pinned) return updateSixm();
+  if (panel.value?.latest) return updatePanel();
+  const newest = [sixm.value && !sixm.value.pinned && `SixM ${sixm.value.current}`, panel.value && `ViceWarden ${panel.value.current}`].filter(Boolean);
+  if (newest.length) toast(`${newest.join(' and ')} ${newest.length > 1 ? 'are the newest versions' : 'is the newest version'}`);
+}
+export const WARNINGS = [[0, 'Now'], [1, 'In 1 minute'], [5, 'In 5 minutes'], [10, 'In 10 minutes'], [15, 'In 15 minutes'], [30, 'In 30 minutes'], [60, 'In 1 hour']];
+export function updateSixm() {
+  const v = S.info.versions, players = S.state?.api ? S.state.players.length : 0;
+  ask({
+    title: `Update SixM to ${v.latest}`, confirm: 'Update',
+    text: `You run ${v.current}. The world is backed up first, and the server restarts, which takes about a minute. ${players ? `${plural(players, 'player')} online. They see the countdown in game.` : 'Nobody is online.'}`,
+    fields: players ? [field('When', select({ name: 'minutes' }, WARNINGS, 5))] : [],
+    submit: async (f) => {
+      try { const r = await post('server/update', { minutes: Number(f.minutes || 0) }); return r.now ? `SixM ${r.version} is installed` : 'Countdown started'; } finally { S.loadInfo(); }
+    },
+  });
 }
 export function updatePanel() {
   const p = S.panel;

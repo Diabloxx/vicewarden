@@ -1,0 +1,12 @@
+[Unit]
+Description=Update SixM to its newest version, from ViceWarden
+After=network-online.target
+# SixM's own hourly check waits until this is done.
+Before=sixm-update.service
+
+[Service]
+# Started by the panel. It takes no input: SixM's own updater downloads, checks and installs the newest version, saves the
+# world first and restarts the game server.
+Type=oneshot
+ExecStart=/usr/local/bin/sixm update
+TimeoutStartSec=900

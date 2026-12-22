@@ -63,15 +63,19 @@ offers to run SixM's installer first. Accounts you made while trying the panel f
 
 ## Updates
 
-The panel asks GitHub every six hours whether there is a new release, and shows owners a notice with an **Update** button. You can
-also look yourself: your name at the top right, then **Check for updates**.
+**SixM:** the dashboard shows a notice when there is a new SixM server, with an **Update** button. You can also look yourself: your
+name at the top right, then **Check for updates**. If someone is playing, choose how long they are warned in game. The world is
+backed up, the download is checked, and the server restarts on the new version. On a service install a small root service runs
+SixM's own `sixm update`; the panel can start it, but not choose what it installs.
+
+**ViceWarden:** the panel asks GitHub every six hours whether there is a new release, and shows owners the same kind of notice.
 
 | Install | What the button does |
 |---|---|
 | **Linux service** | Restarts only the panel. The game server keeps running. If the new version does not start, the old one comes back. |
 | **Start script** (Linux and Windows) | Restarts the panel and the game server, so it waits until nobody is online. |
 
-Accounts, history and settings stay. A download is only used when it matches the checksum GitHub has for it. On a service install, a
+Accounts, history and settings stay. A ViceWarden download is only used when it matches the checksum GitHub has for it. On a service install, a
 separate root service downloads and installs the release. The panel can start that service, but not choose what it installs. This
 does mean that whoever can publish releases in this repository can run code on servers that update, so protect that account.
 
@@ -126,7 +130,7 @@ Good to know:
 ## Development
 
 `npm test` runs the unit tests. `npm run test:install` downloads SixM, installs it in a temporary folder and takes it through
-start, stop, backup, restore and a crash. `npm run test:update` updates a copy of the panel with the button. GitHub Actions runs
+start, stop, backup, restore, a crash and an update from an older SixM. `npm run test:update` updates a copy of the panel with the button. GitHub Actions runs
 all of them on Linux and Windows, and also installs and updates the Linux service.
 
 To release a version, raise `version` in `package.json` and push to `main`. When every test passes, GitHub Actions publishes the
