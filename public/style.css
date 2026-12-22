@@ -199,7 +199,7 @@ input:disabled { opacity: .5; } .choice.off { cursor: default; opacity: .75; }
   form label.check { white-space: normal; }
   .shell { grid-template: auto auto 1fr / minmax(0, 1fr); padding: 0 12px 24px; gap: 12px; }
   .top { margin: 0 -12px; padding: 8px 12px; flex-wrap: wrap; } .brand { min-width: 0; flex: 1; } .burger { display: inline-flex; }
-  .top > nav, .left > :first-child { display: none; } .open .top > nav { display: flex; flex-wrap: wrap; order: 5; flex-basis: 100%; } .open .left > :first-child { display: flex; }
+  .top > nav, .left > :first-child nav { display: none; } .open .top > nav { display: flex; flex-wrap: wrap; order: 5; flex-basis: 100%; } .open .left > :first-child nav { display: flex; }
   .left { position: static; } .shell:not(.home) :is(.badges, .next) { display: none; } .with-filters { grid-template-columns: minmax(0, 1fr); }
   .items { left: auto; right: 0; } .open .system .items { left: 0; right: auto; }
   .panel { padding: 14px; } .tablewrap { margin: 0 -14px; } th:first-child, td:first-child { padding-left: 14px; } th:last-child, td:last-child { padding-right: 14px; }

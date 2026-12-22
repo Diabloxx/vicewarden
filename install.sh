@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs or updates the Unscripted RP panel as a Linux service, for a SixM server that runs as a service too.
+# Installs or updates the panel as a Linux service, for a SixM server that runs as a service too.
 #
 #   sudo ./install.sh [--name "Unscripted RP"] [--bind 127.0.0.1] [--port 40150]
 #   sudo ./install.sh --install-sixm [--description TEXT] [--max-players N] [--game-port N] [--public-address HOST]

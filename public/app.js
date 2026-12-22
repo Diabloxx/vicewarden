@@ -13,13 +13,13 @@ const app = document.getElementById('app');
 let page = null, stream = null, controls, nav, main, roster, shown = '';
 
 // ---- sign in -----------------------------------------------------------------------------------
-const brand = () => h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), 'Unscripted RP');
-function gate(setup) {
+const brand = () => h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), 'Panel for SixM');
+function gate(setup, server) {
   const form = h('form', { class: 'panel', onsubmit: async (e) => {
     e.preventDefault();
     if (await act(form, () => post(setup ? 'setup' : 'login', values(form)))) boot();
   } },
-  setup && progress(0), h('h1', {}, setup ? 'Create your account' : 'Sign in to continue'),
+  setup && progress(0), setup || !server ? h('h1', {}, setup ? 'Create your account' : 'Sign in') : h('div', {}, h('h1', {}, server), h('p', { class: 'muted' }, 'Sign in to continue')),
   setup && field('Setup PIN', h('input', { name: 'pin', required: true, inputmode: 'numeric', autocomplete: 'one-time-code' }), 'Shown in the terminal where the panel started or was installed.'),
   field('Username', h('input', { name: 'name', required: true, autocomplete: 'username', autocapitalize: 'none' })),
   field('Password', h('input', { name: 'password', type: 'password', required: true, minlength: setup ? 10 : undefined, autocomplete: setup ? 'new-password' : 'current-password' }), setup && 'At least 10 characters.'),
@@ -136,11 +136,11 @@ function connect() {
   stream.addEventListener('event', (e) => page?.onEvent?.(JSON.parse(e.data)));
   stream.addEventListener('error', () => { first = true; const again = () => { if (stream?.readyState === EventSource.CLOSED) setTimeout(connect, 3000); }; get('me').then((r) => (r.user ? again() : signedOut()), again); });
 }
-function signedOut() { if (!S.me) return; S.me = null; stream?.close(); stream = null; page?.close?.(); page = null; S.dirty = () => false; document.querySelectorAll('dialog').forEach((d) => d.remove()); gate(false); }
+function signedOut() { if (!S.me) return; S.me = null; stream?.close(); stream = null; page?.close?.(); page = null; S.dirty = () => false; document.querySelectorAll('dialog').forEach((d) => d.remove()); document.title = 'Panel for SixM'; gate(false, S.info?.settings.name); }
 async function boot() {
   let r;
   try { r = await get('me'); } catch { return void setTimeout(boot, 3000); }
-  if (!r.user) return gate(r.setup);
+  if (!r.user) return gate(r.setup, r.server);
   S.me = r.user;
   if (can('users')) {
     const g = await get('guide').catch(() => null);

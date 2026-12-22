@@ -1,4 +1,4 @@
-# Unscripted RP panel
+# Panel for SixM
 
 A web panel for [SixM](https://sixm.win) servers on Linux and Windows, in the spirit of txAdmin. It is a community project,
 not made by or affiliated with SixM or txAdmin.

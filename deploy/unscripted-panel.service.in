@@ -1,5 +1,5 @@
 [Unit]
-Description=Unscripted RP web panel
+Description=Panel for SixM
 After=network.target sixm.service
 
 [Service]

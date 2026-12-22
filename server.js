@@ -1,4 +1,4 @@
-// Unscripted RP panel: HTTP server and routes. No dependencies; needs Node 22.13 or newer.
+// Panel for SixM: HTTP server and routes. No dependencies; needs Node 22.13 or newer.
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -193,7 +193,11 @@ async function handleApi(req, res, url) {
   if (post) sameOrigin(req);
   const body = post ? await readBody(req) : {};
   const id = `${req.method} ${url.pathname}`;
-  if (id === 'GET /api/me') return { user: auth.currentUser(req), setup: auth.needsSetup() };
+  if (id === 'GET /api/me') {
+    // The name is public anyway: the server tells it to every launcher.
+    const server = await world.readSettings().then((s) => s.name, () => '');
+    return { user: auth.currentUser(req), setup: auth.needsSetup(), server };
+  }
   if (id === 'POST /api/setup') { const name = await auth.setup(req, res, body); await ops.audit(name, 'panel.setup'); return {}; }
   if (id === 'POST /api/login') { const name = await auth.login(req, res, body); await ops.audit(name, 'login'); return {}; }
   if (id === 'POST /api/logout') { auth.logout(req, res); return {}; }
@@ -243,7 +247,7 @@ await sixm.followLog();
 await ops.startOps();
 server.on('error', (err) => { console.error(err.code === 'EADDRINUSE' ? `Port ${env.port} is in use. Is the panel already running? Set PANEL_PORT to use another port.` : err.message); process.kill(process.pid, 'SIGTERM'); });
 server.listen(env.port, env.bind, () => {
-  console.log(`Unscripted RP panel on http://${env.bind}:${env.port}`);
+  console.log(`Panel for SixM on http://${env.bind}:${env.port}`);
   if (pin) console.log(`First start: open that address in your browser and enter setup PIN ${pin}`);
 });
 let closing = false;
