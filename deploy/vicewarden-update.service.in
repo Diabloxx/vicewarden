@@ -1,0 +1,12 @@
+[Unit]
+Description=Update ViceWarden to its newest release
+After=network-online.target
+
+[Service]
+# Started by the panel. It takes no input: it installs the newest release of ViceWarden and restarts the panel, never the game server.
+Type=oneshot
+Environment=NODE_NO_WARNINGS=1
+ExecStart=@NODE@ /opt/vicewarden/lib/update-service.js
+TimeoutStartSec=300
+PrivateTmp=yes
+ProtectHome=yes

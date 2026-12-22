@@ -3,6 +3,7 @@ import { S, can, online } from '/store.js';
 import { icon } from '/icons.js';
 import { ask, button, bytes, copy, donut, fill, get, h, heatLegend, legend, lineChart, plural, post, select, span, stackChart, table, toast, tr, when } from '/ui.js';
 import { profile } from '/players.js';
+import { updatePanel } from '/updates.js';
 
 // Fixed order and colour per cause, everywhere.
 export const CAUSES = [['left', 'Left'], ['kick', 'Kicked'], ['server', 'Server closed'], ['timeout', 'Timed out'], ['lost', 'Connection lost']];
@@ -46,7 +47,9 @@ export function dashboard() {
     const t = online() && S.state.ticks, top = t ? Math.max(1, ...t) : 1;
     fill(ticks, h('h2', {}, 'Tick time, last minute'), t ? [h('div', { class: 'bars' }, [['Median', t[0]], ['95%', t[1]], ['99%', t[2]], ['Slowest', t[3]]].map(([label, v]) => { const bar = h('div', { class: 'fill' }); bar.style.width = `${Math.max(0.5, (100 * v) / top)}%`; return [h('span', { class: 'muted' }, label), h('div', { class: 'bar' }, bar), h('span', { class: 'num' }, `${v < 10 ? v.toFixed(2) : v.toFixed(0)} ms`)]; })), h('p', { class: 'hint' }, 'Above 50 ms per tick the server falls behind and players notice.')] : h('p', { class: 'empty' }, online() ? 'SixM reports this once a minute.' : 'The server is not running.'));
     const v = S.info?.versions, recent = x?.errors.recent || [];
+    const p = S.info?.panel;
     fill(notes,
+      p?.latest && can('users') && h('div', { class: 'note' }, h('span', {}, `ViceWarden ${p.latest} is available. You run ${p.current}. `, h('a', { href: p.page, target: '_blank', rel: 'noreferrer' }, 'What is new'), p.error && h('span', { class: 'wrap' }, ` The last update did not work: ${p.error}`)), button('Update', updatePanel, 'small')),
       x && x.health.status !== 'ok' && h('div', { class: 'note warn' }, `Server health: ${x.health.reasons.join('; ') || x.health.status}`),
       recent.length > 0 && h('div', { class: 'note bad' }, `${plural(x.errors.total, 'error')} since the start.`, can('log') && h('a', { class: 'button small', href: '#/console' }, 'Open console')),
       v && v.latest && v.latest !== v.current && !v.pinned && h('div', { class: 'note' },

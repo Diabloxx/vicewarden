@@ -23,3 +23,35 @@ jobs:
       - name: Install and run a real SixM server
         run: npm run test:install
         timeout-minutes: 3
+      - name: Update the panel with the button
+        run: npm run test:update
+        timeout-minutes: 3
+  service:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install as a Linux service and update it with the button
+        # The service needs Node in a system folder.
+        run: |
+          sudo install -m 755 "$(command -v node)" /usr/local/bin/node
+          sudo --preserve-env=GITHUB_ACTIONS /usr/local/bin/node scripts/try-service.mjs
+  # A new version number in package.json becomes a release once everything passed. That is what the update button installs.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, service]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          V=$(node -p 'require("./package.json").version')
+          if gh release view "v$V" > /dev/null 2>&1; then echo "v$V is out already"; exit 0; fi
+          git archive --prefix="vicewarden-$V/" -o "vicewarden-$V.tar.gz" HEAD
+          gh release create "v$V" "vicewarden-$V.tar.gz" --title "ViceWarden $V" --generate-notes --target "$GITHUB_SHA"

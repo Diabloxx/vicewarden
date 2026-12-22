@@ -11,6 +11,7 @@ import * as sixm from './lib/sixm.js';
 import * as world from './lib/world.js';
 import * as ops from './lib/ops.js';
 import * as guide from './lib/guide.js';
+import * as panel from './lib/panel-update.js';
 import * as records from './lib/records.js';
 import { diagnostics, panelLog } from './lib/diagnostics.js';
 
@@ -35,8 +36,8 @@ const routes = {
   'GET /api/state': ['view', () => ops.state],
   'GET /api/history': ['view', () => ops.getHistory()],
   'GET /api/info': ['view', async () => {
-    const [join, versions, registration, settings] = await Promise.all([world.joinInfo(), world.versions(), world.registration(), world.readSettings()]);
-    return { join, versions, registration, settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    const [join, versions, registration, settings, own] = await Promise.all([world.joinInfo(), world.versions(), world.registration(), world.readSettings(), panel.status()]);
+    return { join, versions, panel: own, registration, settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   }],
 
   'POST /api/server/start': ['server.control', () => ops.power('start'), 'server.start'],
@@ -140,6 +141,9 @@ const routes = {
     return STREAMED;
   }],
 
+  'GET /api/panel': ['users', () => panel.status()],
+  'POST /api/panel/check': ['users', () => panel.checkNow()],
+  'POST /api/panel/update': ['users', () => panel.update({ players: ops.state.players.length, busy: (job) => ops.whileBusy('Updating the panel', job) }), 'panel.update'],
   'GET /api/audit': ['audit', () => ops.readAudit()],
   'GET /api/users': ['users', () => auth.listUsers()],
   'POST /api/users/add': ['users', ({ body }) => auth.addUser(body), 'user.add'],
@@ -261,14 +265,14 @@ server.listen({ port: env.port, ...(env.bind !== 'private' && { host: env.bind }
   if (pin) console.log(`First start: enter setup PIN ${pin}`);
 });
 let closing = false;
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-  process.on(sig, async () => {
-    if (closing) return;
-    closing = true;
-    if (env.mode === 'managed' && ops.state.unit.active === 'active') console.log('Stopping the SixM server, then the panel ...');
-    await sixm.closeServer().catch((err) => console.error(err));
-    await ops.stopOps();
-    records.close();
-    process.exit(0);
-  });
+async function close(code) {
+  if (closing) return;
+  closing = true;
+  if (env.mode === 'managed' && ops.state.unit.active === 'active') console.log('Stopping the SixM server, then the panel ...');
+  await sixm.closeServer().catch((err) => console.error(err));
+  await ops.stopOps();
+  records.close();
+  process.exit(code);
 }
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => close(0));
+panel.start(() => close(75)); // the start scripts run it again after 75
