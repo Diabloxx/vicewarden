@@ -57,7 +57,7 @@ let drawn = '', version;
 function drawControls() {
   version.textContent = [S.info?.versions.current && `SixM ${S.info.versions.current}`, S.panel && `ViceWarden ${S.panel.current}`].filter(Boolean).join(' · ');
   const v = S.info?.versions;
-  notice.hidden = !((can('users') && S.panel?.latest) || (can('server.control') && v?.latest && !v.pinned));
+  notice.hidden = !((can('panel.update') && S.panel?.latest) || (can('server.control') && v?.latest && !v.pinned));
   const s = S.state, [tone, label] = describe(), up = s?.unit.active === 'active', busy = !!s?.busy, x = s?.health, may = can('server.control');
   const name = x?.server.name || S.info?.settings.name || 'SixM server', c = s?.countdown, next = s?.next;
   const facts = [['Server', label, tone], ['Uptime', x ? span(x.server.uptime_s * 1000) : '–'], ['Players', `${s?.players.length ?? 0} / ${x?.sessions.capacity ?? S.info?.settings.maxPlayers ?? '–'}`], ['Allowlist', S.info ? (S.info.settings.allowlist ? 'On' : 'Off') : '–'], ...(s?.unit.crashes ? [['Crash restarts', String(s.unit.crashes), 'warn']] : []), ['Maintenance', x ? (x.server.maintenance ? 'On' : 'Off') : '–', x?.server.maintenance ? 'warn' : '']];
@@ -75,7 +75,7 @@ function drawControls() {
       may && tool('restart', 'Restart the server', restart, busy || !up || !!c), may && tool('kickall', 'Kick everyone', kickAll, busy || !online() || !count()), can('announce') && tool('announce', 'Announce', announce, !online())),
     h('dl', { class: 'badges' }, facts.map(([k, v, t]) => [h('dt', {}, k), h('dd', { class: t || '' }, v)])),
     h('div', { class: 'next' }, h('strong', {}, 'Next restart'), h('div', { class: c || (next && !next.skipped) ? 'soon' : 'muted' }, wait),
-      h('div', { class: 'row' }, can('config') && h('a', { class: 'button small', href: '#/settings/schedule' }, next ? 'Edit' : 'Set up'),
+      h('div', { class: 'row' }, can('settings') && h('a', { class: 'button small', href: '#/settings/schedule' }, next ? 'Edit' : 'Set up'),
         may && (c ? button('Cancel', (e) => act(e.target, () => post('server/cancel'), 'Restart cancelled'), 'small') : next && button(next.skipped ? 'Restore' : 'Cancel', (e) => act(e.target, () => post('server/skip', { on: !next.skipped }), next.skipped ? 'The restart is back on' : 'That restart is skipped. Later ones stay.'), 'small')))));
 }
 
@@ -98,7 +98,7 @@ function makeRoster() {
 // ---- frame -------------------------------------------------------------------------------------
 const PAGES = [
   ['dashboard', 'Dashboard', 'view', dashboard, 'dashboard'], ['console', 'Live console', 'log', consolePage, 'console'], ['resources', 'Resources', 'view', resourcesPage, 'resources'], ['log', 'Server log', 'log', serverLogPage, 'eye'], ['config', 'Config editor', 'config', configPage, 'file'],
-  ['players', 'Players', 'view', playersPage], ['history', 'History', 'view', historyPage], ['drops', 'Player drops', 'view', dropsPage], ['allowlist', 'Allowlist', 'view', allowlistPage], ['admins', 'Admins', 'users', adminsPage], ['settings', 'Settings', 'config', settingsPage],
+  ['players', 'Players', 'view', playersPage], ['history', 'History', 'view', historyPage], ['drops', 'Player drops', 'view', dropsPage], ['allowlist', 'Allowlist', 'view', allowlistPage], ['admins', 'Admins', 'users', adminsPage], ['settings', 'Settings', 'settings', settingsPage],
   ['backups', 'Backups', 'backups.create', backupsPage, 'system'], ['diagnostics', 'Diagnostics', 'audit', diagnosticsPage, 'system'], ['panel-log', 'Panel log', 'audit', panelLogPage, 'system'], ['actions', 'Action log', 'audit', actionLogPage, 'system'],
 ];
 const allowed = () => PAGES.filter((p) => can(p[2]));
@@ -124,7 +124,7 @@ const closeMenus = (except) => { for (const d of app.querySelectorAll('details[o
 const shownInfo = () => { if (S.me && controls) drawControls(); page?.onInfo?.(); };
 S.loadInfo = () => {
   // Apart from each other, so the panel can still be updated while the SixM server has a problem.
-  if (can('users')) get('panel').then((r) => { S.panel = r; shownInfo(); }, () => {});
+  if (can('panel.update')) get('panel').then((r) => { S.panel = r; shownInfo(); }, () => {});
   return get('info').then((r) => { S.info = r; shownInfo(); }, () => {});
 };
 function connect() {
@@ -159,7 +159,7 @@ async function boot() {
   fill(app, h('div', { class: 'shell' },
     h('header', { class: 'top' }, h('button', { type: 'button', class: 'burger tool', 'aria-label': 'Menu', onclick: () => app.querySelector('.shell').classList.toggle('open') }, icon('menu')), brand(),
       h('nav', { 'aria-label': 'Panel' }, pages.filter((p) => !p[4]).map(link), h('div', { class: 'system', hidden: !system.length }, menu('', 'System', system.map(link)))),
-      notice, menu('account', S.me.name, [button('Change password', () => { closeMenus(); changePassword(); }), can('server.control') && button('Check for updates', () => { closeMenus(); checkUpdates(); }), button('Sign out', () => post('logout').finally(signedOut))])),
+      notice, menu('account', S.me.name, [button('Change password', () => { closeMenus(); changePassword(); }), (can('server.control') || can('panel.update')) && button('Check for updates', () => { closeMenus(); checkUpdates(); }), button('Sign out', () => post('logout').finally(signedOut))])),
     h('div', { class: 'left' }, nav, controls, version), main, roster.el));
   shown = location.hash;
   route(); roster.draw();

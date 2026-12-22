@@ -68,7 +68,7 @@ name at the top right, then **Check for updates**. If someone is playing, choose
 backed up, the download is checked, and the server restarts on the new version. On a service install a small root service runs
 SixM's own `sixm update`; the panel can start it, but not choose what it installs.
 
-**ViceWarden:** the panel asks GitHub every 15 minutes whether there is a new release, and shows owners the same kind of notice.
+**ViceWarden:** the panel asks GitHub every 15 minutes whether there is a new release, and shows the same kind of notice to those who may update it.
 
 While an update waits, every other page has an **Update available** button at the top that leads to the notice.
 
@@ -96,15 +96,22 @@ the original `Host` header on and set `X-Forwarded-Proto: https`. Add an access 
 To listen on one address only, use `sudo ./install.sh --bind <address>` or `PANEL_BIND=<address> ./start-panel.sh`. With
 `127.0.0.1` only this machine can reach the panel. An address you choose here is open to everyone who can reach it.
 
-## Roles
+## Admins and permissions
 
-| | Moderator | Admin | Owner |
-|---|---|---|---|
-| See the server, kick, ban, announce | yes | yes | yes |
-| Start, stop, restart, resources, logs, allowlist, make backups | | yes | yes |
-| Console commands, settings, files, in-game staff, money, restore and download backups, admins | | | yes |
+On the **Admins** page every admin has a role, and a box for each permission. Pick a role to tick its boxes, then change any of them:
+the role becomes **Custom**.
 
-Panel roles are separate from in-game staff, which you set on the Admins page.
+| Role | What it starts with |
+|---|---|
+| **Moderator** | Kick, ban, announce |
+| **Admin** | Also start, stop, restart and update SixM, resources, logs, allowlist, make backups |
+| **Owner** | Everything, also permissions that later versions add |
+
+Everyone can see the server, its players and the history. The permissions under **Full trust** (console, config editor, resource files, restoring
+and downloading backups, in-game staff, admins) let someone take over the whole server. An admin who may manage admins
+can only give permissions they have, and cannot change someone who has more. The panel always keeps one owner.
+
+These are separate from in-game staff, which you set on the Admins page.
 
 ## How it works
 

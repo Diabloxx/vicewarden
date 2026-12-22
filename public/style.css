@@ -174,6 +174,8 @@ button.link { border: 0; background: none; padding: 0; min-height: 0; color: var
 .prompt button { border: 0; border-left: 1px solid var(--line); border-radius: 0 0 10px 0; }
 
 dialog { color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; padding: 22px; width: min(500px, calc(100vw - 32px)); }
+dialog.wide { width: min(680px, calc(100vw - 32px)); }
+.permissions { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 8px 18px; } .permissions legend { font-weight: 650; padding: 0 10px 0 0; } .permissions .hint { grid-column: 1 / -1; margin: 0; } .permissions .check { white-space: normal; font-weight: 400; } .permissions .check:has(:disabled) { color: var(--ink-2); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 #toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 50; max-width: min(440px, calc(100vw - 40px)); }
 .toast { background: var(--ink); color: var(--page); border-radius: 8px; padding: 10px 15px; white-space: pre-line; overflow-wrap: anywhere; box-shadow: 0 6px 24px rgb(0 0 0 / .3); }

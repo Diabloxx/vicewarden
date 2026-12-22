@@ -20,7 +20,7 @@ export async function profile(identity) {
     p.actions.length > 0 && h('div', { class: 'stack tight' }, h('h3', {}, 'History'), p.actions.map((a) => h('div', { class: 'small' }, h('span', { class: `act ${a.type}` }, ACTIONS[a.type]), ` ${when(a.time)} by ${a.author}${a.reason ? `: ${a.reason}` : ''}`))),
     p.characters.map((c) => h('div', { class: 'note' }, h('div', {}, h('strong', {}, c.name), c.state === 'retired' && ' (retired)', h('div', { class: 'small muted' }, `${span(c.playTime)} played · ${c.money.map((m) => `${money(m.balance)} ${m.kind}`).join(' · ') || 'no money'} · ${plural(c.vehicles.length, 'vehicle')}`)),
       can('economy') && online() && c.state === 'active' && button('Give money', () => { close(); grant(c); }, 'small'))),
-    h('div', { class: 'row end' }, can('players.moderate') && now && button('Kick', () => { close(); kick(now); }), can('players.moderate') && online() && button('Ban', () => { close(); ban(p); }, 'danger'), button('Close', close))));
+    h('div', { class: 'row end' }, can('players.kick') && now && button('Kick', () => { close(); kick(now); }), can('players.ban') && online() && button('Ban', () => { close(); ban(p); }, 'danger'), button('Close', close))));
   document.body.append(dialog);
   dialog.showModal();
 }
@@ -57,7 +57,7 @@ export function historyPage(tab = 'actions') {
   const body = h('div', { class: 'stack' });
   const tabs = h('div', { class: 'tabs', role: 'tablist' }, [['actions', 'All actions'], ['bans', 'Active bans']].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { location.hash = `#/history/${id}`; } }, label)));
   const load = tab === 'bans' ? bansTab(body) : actionsTab(body);
-  return { title: 'History', el: [h('div', { class: 'head' }, h('h1', {}, 'History'), can('players.moderate') && button('Ban an account', () => ban(null, load))), tabs, body] };
+  return { title: 'History', el: [h('div', { class: 'head' }, h('h1', {}, 'History'), can('players.ban') && button('Ban an account', () => ban(null, load))), tabs, body] };
 }
 function actionsTab(body) {
   let offset = 0, asked = 0;
@@ -80,7 +80,7 @@ function actionsTab(body) {
   return load;
 }
 function bansTab(body) {
-  const load = () => get('bans').then((rows) => fill(body, h('section', { class: 'panel' }, table(['Account', 'Reason', 'Until', ''], rows.map((b) => tr(h('span', { class: 'mono' }, b.identity), h('span', { class: 'wrap' }, b.reason.trim()), b.expires ? when(Date.parse(b.expires)) : 'Permanent', can('players.moderate') && h('div', { class: 'row end' }, button('Lift ban', (e) => act(e.target, () => post('bans/remove', { identity: b.identity }).then(load), 'Ban lifted'), 'small')))), 'No active bans.'))), (err) => fill(body, h('section', { class: 'panel' }, h('p', { class: 'empty' }, err.message))));
+  const load = () => get('bans').then((rows) => fill(body, h('section', { class: 'panel' }, table(['Account', 'Reason', 'Until', ''], rows.map((b) => tr(h('span', { class: 'mono' }, b.identity), h('span', { class: 'wrap' }, b.reason.trim()), b.expires ? when(Date.parse(b.expires)) : 'Permanent', can('players.ban') && h('div', { class: 'row end' }, button('Lift ban', (e) => act(e.target, () => post('bans/remove', { identity: b.identity }).then(load), 'Ban lifted'), 'small')))), 'No active bans.'))), (err) => fill(body, h('section', { class: 'panel' }, h('p', { class: 'empty' }, err.message))));
   load();
   return load;
 }
@@ -90,7 +90,7 @@ export function allowlistPage() {
   const load = () => get('allowlist').then((r) => {
     const form = h('form', { class: 'row nowrap', onsubmit: (e) => { e.preventDefault(); act(form, () => post('allowlist/add', { identity: values(form).identity.trim() }).then(load), 'Added to the allowlist'); } }, h('input', { name: 'identity', required: true, placeholder: 'sixm:sxm_0123456789', 'aria-label': 'Account id' }), h('button', { type: 'submit', class: 'primary' }, 'Add'));
     const flip = async () => { await post('settings', { ...(await get('settings')), allowlist: !r.enforced }); await load(); S.loadInfo(); };
-    fill(body, h('div', { class: `note ${r.enforced ? '' : 'warn'}` }, r.enforced ? 'The allowlist is on: only these accounts can join.' : 'The allowlist is off: anyone can join, and changes here have no effect yet.', can('config') && button(r.enforced ? 'Turn off' : 'Turn on', (e) => act(e.target, flip, r.enforced ? 'The allowlist is off' : 'The allowlist is on'), 'small')),
+    fill(body, h('div', { class: `note ${r.enforced ? '' : 'warn'}` }, r.enforced ? 'The allowlist is on: only these accounts can join.' : 'The allowlist is off: anyone can join, and changes here have no effect yet.', can('settings') && button(r.enforced ? 'Turn off' : 'Turn on', (e) => act(e.target, flip, r.enforced ? 'The allowlist is off' : 'The allowlist is on'), 'small')),
       h('section', { class: 'panel' }, h('h2', {}, plural(r.entries.length, 'allowed account')), can('access.manage') && form,
         table(['Account', 'Added', ''], r.entries.map((a) => tr(h('span', { class: 'mono' }, a.identity), when(Date.parse(a.added)), can('access.manage') && h('div', { class: 'row end' }, button('Remove', (e) => act(e.target, () => post('allowlist/remove', { identity: a.identity }).then(load), 'Removed'), 'small')))), 'No accounts on the list.')));
   }, (err) => fill(body, h('section', { class: 'panel' }, h('p', { class: 'empty' }, err.message))));

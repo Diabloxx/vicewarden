@@ -49,7 +49,7 @@ export function dashboard() {
     const v = S.info?.versions, recent = x?.errors.recent || [];
     const p = S.panel;
     fill(notes,
-      p?.latest && can('users') && h('div', { class: 'note' }, h('span', {}, `ViceWarden ${p.latest} is available. You run ${p.current}. `, h('a', { href: p.page, target: '_blank', rel: 'noreferrer' }, 'What is new'), p.error && h('span', { class: 'wrap' }, ` The last update did not work: ${p.error}`)), button('Update', updatePanel, 'small')),
+      p?.latest && can('panel.update') && h('div', { class: 'note' }, h('span', {}, `ViceWarden ${p.latest} is available. You run ${p.current}. `, h('a', { href: p.page, target: '_blank', rel: 'noreferrer' }, 'What is new'), p.error && h('span', { class: 'wrap' }, ` The last update did not work: ${p.error}`)), button('Update', updatePanel, 'small')),
       x && x.health.status !== 'ok' && h('div', { class: 'note warn' }, `Server health: ${x.health.reasons.join('; ') || x.health.status}`),
       recent.length > 0 && h('div', { class: 'note bad' }, `${plural(x.errors.total, 'error')} since the start.`, can('log') && h('a', { class: 'button small', href: '#/console' }, 'Open console')),
       v?.latest && !v.pinned && h('div', { class: 'note' }, h('span', {}, `SixM ${v.latest} is available. You run ${v.current}. ${v.auto ? 'It installs by itself within the hour once nobody is playing. ' : ''}`, h('a', { href: `https://github.com/PlaySixM/server/releases/tag/v${v.latest}`, target: '_blank', rel: 'noreferrer' }, 'What is new'), v.problem && h('span', { class: 'wrap' }, ` The last update did not work: ${v.problem}`)), can('server.control') && button('Update', updateSixm, 'small')));

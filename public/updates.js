@@ -5,7 +5,7 @@ import { ask, button, field, fill, get, h, plural, post, select, toast } from '/
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function checkUpdates() {
-  const [sixm, panel] = await Promise.allSettled([can('server.control') && post('server/check'), can('users') && post('panel/check')]);
+  const [sixm, panel] = await Promise.allSettled([can('server.control') && post('server/check'), can('panel.update') && post('panel/check')]);
   if (panel.value) S.panel = panel.value;
   await S.loadInfo();
   for (const r of [sixm, panel]) if (r.status === 'rejected') toast(r.reason.message, true);

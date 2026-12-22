@@ -56,11 +56,11 @@ export const select = (props, options, value) => h('select', props, options.map(
 export const values = (form) => Object.fromEntries([...form.elements].filter((e) => e.name).map((e) => [e.name, e.type === 'checkbox' ? e.checked : e.value]));
 
 /** A dialog with a form. submit(values) runs on confirm; the dialog stays open when it fails. */
-export function ask({ title, text, fields = [], confirm, danger, submit }) {
+export function ask({ title, text, fields = [], confirm, danger, wide, submit }) {
   const form = h('form', { class: 'stack', onsubmit: async (e) => { e.preventDefault(); if (await act(form, () => submit(values(form)), (r) => r?.message || r)) dialog.close(); } },
     h('h2', {}, title), text && h('p', { class: 'muted' }, text), fields,
     h('div', { class: 'row end' }, button('Cancel', () => dialog.close()), h('button', { type: 'submit', class: danger ? 'danger' : 'primary' }, confirm)));
-  const dialog = h('dialog', { onclose: () => dialog.remove() }, form);
+  const dialog = h('dialog', { class: wide && 'wide', onclose: () => dialog.remove() }, form);
   document.body.append(dialog);
   dialog.showModal();
 }

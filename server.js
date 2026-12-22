@@ -57,7 +57,7 @@ const routes = {
 
   'GET /api/players': ['view', ({ query }) => world.players(text(query.get('q') || '', 'Search', { max: 60 }), Math.max(0, Math.min(1e6, parseInt(query.get('offset')) || 0)), query.get('sort') || 'seen', query.get('up') === '1')],
   'GET /api/player': ['view', ({ query }) => { const id = identity(query.get('id')); return { ...world.player(id), actions: records.actionsFor(id) }; }],
-  'POST /api/players/kick': ['players.moderate', async ({ body, user }) => {
+  'POST /api/players/kick': ['players.kick', async ({ body, user }) => {
     const s = await sessionOf(body), reason = text(body.reason, 'Reason', { max: 200 });
     const r = result(await sixm.command('kick', s.session_id, ...(reason ? [reason] : [])));
     records.action({ type: 'kick', identity: s.identity, name: s.name, reason, author: user.name });
@@ -74,7 +74,7 @@ const routes = {
   'GET /api/diagnostics': ['audit', () => diagnostics()],
   'GET /api/panellog': ['audit', () => panelLog()],
   'GET /api/bans': ['view', async () => (await sixm.command('ban list')).result.bans],
-  'POST /api/bans/add': ['players.moderate', async ({ body, user }) => {
+  'POST /api/bans/add': ['players.ban', async ({ body, user }) => {
     const id = identity(body.identity), reason = text(body.reason, 'Reason', { min: 1, max: 200 });
     if (body.duration && !DURATION.test(body.duration)) fail(400, 'Durations look like 30m, 12h or 7d');
     // The server reads the first value as a duration when it looks like one.
@@ -83,7 +83,7 @@ const routes = {
     records.action({ type: 'ban', identity: id, name: world.nameOf(id), reason, length: body.duration || '', author: user.name });
     return r;
   }, 'player.ban'],
-  'POST /api/bans/remove': ['players.moderate', async ({ body, user }) => {
+  'POST /api/bans/remove': ['players.ban', async ({ body, user }) => {
     const id = identity(body.identity), r = result(await sixm.command('ban remove', id));
     records.action({ type: 'unban', identity: id, name: world.nameOf(id), author: user.name });
     return r;
@@ -117,9 +117,9 @@ const routes = {
 
   'POST /api/console': ['console', async ({ body, user }) => { const r = result(await sixm.commandLine(body.line)); records.fromCommand(body.line, user.name); return r; }, 'console'],
 
-  'GET /api/settings': ['config', () => world.readSettings()],
-  'POST /api/settings': ['config', ({ body }) => world.writeSettings(body), 'settings.save'],
-  'POST /api/registration': ['config', ({ body }) => world.saveRegistration(body), 'registration.save'],
+  'GET /api/settings': ['settings', () => world.readSettings()],
+  'POST /api/settings': ['settings', ({ body }) => world.writeSettings(body), 'settings.save'],
+  'POST /api/registration': ['settings', ({ body }) => world.saveRegistration(body), 'registration.save'],
   'GET /api/guide': ['view', () => guide.status()],
   'POST /api/guide/install': ['users', ({ body }) => guide.install(body), 'server.install'],
   'POST /api/guide/look': ['users', ({ body }) => guide.look(body)],
@@ -128,8 +128,8 @@ const routes = {
   'POST /api/guide/finish': ['users', () => guide.finish()],
   'GET /api/config': ['config', ({ query }) => world.readConfig(query.get('name'))],
   'POST /api/config': ['config', ({ body }) => world.writeConfig(body.name, body), 'config.save'],
-  'GET /api/schedule': ['server.control', () => ops.settings],
-  'POST /api/schedule': ['config', ({ body }) => ops.saveSettings(body), 'schedule.save'],
+  'GET /api/schedule': ['view', () => ops.settings],
+  'POST /api/schedule': ['settings', ({ body }) => ops.saveSettings(body), 'schedule.save'],
 
   'GET /api/backups': ['backups.create', () => world.listBackups()],
   'POST /api/backups/create': ['backups.create', async () => ({ name: await world.createBackup() }), 'backup.create'],
@@ -143,14 +143,14 @@ const routes = {
     return STREAMED;
   }],
 
-  'GET /api/panel': ['users', () => panel.status()],
-  'POST /api/panel/check': ['users', () => panel.checkNow()],
-  'POST /api/panel/update': ['users', () => panel.update({ players: ops.state.players.length, busy: (job) => ops.whileBusy('Updating the panel', job) }), 'panel.update'],
+  'GET /api/panel': ['panel.update', () => panel.status()],
+  'POST /api/panel/check': ['panel.update', () => panel.checkNow()],
+  'POST /api/panel/update': ['panel.update', () => panel.update({ players: ops.state.players.length, busy: (job) => ops.whileBusy('Updating the panel', job) }), 'panel.update'],
   'GET /api/audit': ['audit', () => ops.readAudit()],
-  'GET /api/users': ['users', () => auth.listUsers()],
-  'POST /api/users/add': ['users', ({ body }) => auth.addUser(body), 'user.add'],
-  'POST /api/users/update': ['users', ({ body }) => auth.updateUser(body.name, body), 'user.update'],
-  'POST /api/users/remove': ['users', ({ body, user }) => (body.name === user.name ? fail(409, 'You cannot remove yourself') : auth.removeUser(body.name)), 'user.remove'],
+  'GET /api/users': ['users', () => ({ users: auth.listUsers(), roles: auth.ROLES, needs: auth.NEEDS })],
+  'POST /api/users/add': ['users', ({ body, user }) => auth.addUser(user, body), 'user.add'],
+  'POST /api/users/update': ['users', ({ body, user }) => auth.updateUser(user, body), 'user.update'],
+  'POST /api/users/remove': ['users', ({ body, user }) => auth.removeUser(user, body), 'user.remove'],
   'POST /api/password': ['view', ({ req, res, body, user }) => auth.changePassword(req, res, user, body), 'user.password'],
   'GET /api/events': ['view', events],
 };
@@ -167,7 +167,7 @@ function events({ req, res, user }) {
   res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream', 'X-Accel-Buffering': 'no' });
   const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   const canLog = user.permissions.includes('log');
-  const onState = (s) => { const now = auth.currentUser(req); if (!now || now.role !== user.role) return res.end(); send('state', s); };
+  const onState = (s) => { const now = auth.currentUser(req); if (!now || now.permissions.join() !== user.permissions.join()) return res.end(); send('state', s); };
   const onLog = (l) => send('log', [l]);
   send('state', ops.state);
   const onEvent = (e) => send('event', e);
@@ -210,7 +210,7 @@ async function handleApi(req, res, url) {
   if (id === 'POST /api/logout') { auth.logout(req, res); return {}; }
   const user = auth.currentUser(req) || fail(401, 'Sign in first');
   const [permission, handler, action] = (Object.hasOwn(routes, id) && routes[id]) || fail(404, 'Not found');
-  if (!user.permissions.includes(permission)) fail(403, 'Your role does not allow this');
+  if (!user.permissions.includes(permission)) fail(403, 'You do not have permission to do this');
   try {
     const out = await handler({ body, query: url.searchParams, user, req, res });
     if (action) await ops.audit(user.name, action, describe(body));
