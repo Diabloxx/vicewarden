@@ -22,3 +22,4 @@ jobs:
       - run: npm test
       - name: Install and run a real SixM server
         run: npm run test:install
+        timeout-minutes: 3

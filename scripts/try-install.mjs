@@ -28,7 +28,8 @@ function start() {
   panel.gone = new Promise((r) => panel.once('exit', r));
   for (const s of [panel.stdout, panel.stderr]) s.on('data', (d) => { output += d; });
 }
-const servers = async () => (await detect.running()).filter((p) => path.relative(p.data, path.join(home, 'sixm-data')) === '').length;
+const mine = async () => (await detect.running()).filter((p) => path.relative(p.data, path.join(home, 'sixm-data')) === '');
+const servers = async () => (await mine()).length;
 const signIn = () => until('sign-in', () => post('login', { name: 'tester', password }));
 const running = () => get('state').then((s) => s.api);
 let bad = false;
@@ -59,13 +60,16 @@ try {
   start();
   await signIn();
   await until('recovered after the panel was killed', running);
-  assert.equal(await servers(), 1, 'the old server is still there');
+  assert.equal(await servers(), 1, 'there should be one server');
   await post('server/stop');
   assert.equal(await servers(), 0, 'a server is left');
   console.log('PASS');
 } catch (err) { bad = true; console.error(err, `\n--- panel output\n${output}`); } finally {
+  await post('server/stop').catch(() => {});
   panel.kill();
   await panel.gone;
+  // Anything still running would keep this script's output open.
+  for (const p of await mine()) try { process.kill(p.pid, 'SIGKILL'); } catch { /* already gone */ }
   await sleep(500);
   await fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }).catch((err) => console.error('cleanup:', err.message));
   process.exit(bad ? 1 : 0);
