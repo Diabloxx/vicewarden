@@ -52,11 +52,12 @@ const stop = () => ask({ title: 'Stop the server', confirm: 'Stop server', dange
 const kickAll = () => ask({ title: 'Kick everyone', confirm: 'Kick everyone', danger: true, text: `${plural(count(), 'player')} online. They can join again right away.`, fields: [reason()], submit: (v) => post('players/kickall', v).then((r) => `${plural(r.kicked, 'player')} kicked`) });
 const left = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-let drawn = '';
+let drawn = '', version;
 function drawControls() {
+  version.textContent = S.info?.versions.current ? `SixM ${S.info.versions.current}` : '';
   const s = S.state, [tone, label] = describe(), up = s?.unit.active === 'active', busy = !!s?.busy, x = s?.health, may = can('server.control');
   const name = x?.server.name || S.info?.settings.name || 'SixM server', c = s?.countdown, next = s?.next;
-  const facts = [['Server', label, tone], ['Uptime', x ? span(x.server.uptime_s * 1000) : '–'], ['Players', `${s?.players.length ?? 0} / ${x?.sessions.capacity ?? S.info?.settings.maxPlayers ?? '–'}`], ['Allowlist', S.info ? (S.info.settings.allowlist ? 'On' : 'Off') : '–'], ['Maintenance', x ? (x.server.maintenance ? 'On' : 'Off') : '–', x?.server.maintenance ? 'warn' : '']];
+  const facts = [['Server', label, tone], ['Uptime', x ? span(x.server.uptime_s * 1000) : '–'], ['Players', `${s?.players.length ?? 0} / ${x?.sessions.capacity ?? S.info?.settings.maxPlayers ?? '–'}`], ['Allowlist', S.info ? (S.info.settings.allowlist ? 'On' : 'Off') : '–'], ...(s?.unit.crashes ? [['Crash restarts', String(s.unit.crashes), 'warn']] : []), ['Maintenance', x ? (x.server.maintenance ? 'On' : 'Off') : '–', x?.server.maintenance ? 'warn' : '']];
   const wait = c ? `Restarting in ${left(c.at - Date.now())}` : next ? (next.skipped ? 'Cancelled' : `in ${span(next.at - Date.now())}`) : 'Not scheduled';
   document.title = `${online() ? `(${count()}) ` : ''}${page?.title || 'Panel'} · ${name}`;
   // Redrawing only on a change keeps keyboard focus on the buttons.
@@ -147,14 +148,14 @@ async function boot() {
     if (g && !g.done) return showGuide(app, brand, boot);
   }
   const link = ([id, label, , , ic]) => h('a', { href: `#/${id}` }, ic && ic !== 'system' && icon(ic), label), pages = allowed(), system = pages.filter((p) => p[4] === 'system');
-  main = h('main'); controls = h('section', { class: 'panel controls', 'aria-label': 'Server controls' }); roster = makeRoster(); drawn = '';
+  main = h('main'); controls = h('section', { class: 'panel controls', 'aria-label': 'Server controls' }); roster = makeRoster(); version = h('p', { class: 'version' }); drawn = '';
   nav = h('section', { class: 'panel' }, h('strong', { class: 'server-name' }), h('nav', { 'aria-label': 'Server' }, pages.filter((p) => p[4] && p[4] !== 'system').map(link)));
   const menu = (cls, label, items) => h('details', { class: `menu ${cls}`, ontoggle: (e) => { if (e.target.open) for (const d of app.querySelectorAll('details[open]')) if (d !== e.target) d.open = false; } }, h('summary', {}, label, icon('down')), h('div', { class: 'items' }, items));
   fill(app, h('div', { class: 'shell' },
     h('header', { class: 'top' }, h('button', { type: 'button', class: 'burger tool', 'aria-label': 'Menu', onclick: () => app.querySelector('.shell').classList.toggle('open') }, icon('menu')), brand(),
       h('nav', { 'aria-label': 'Panel' }, pages.filter((p) => !p[4]).map(link), h('div', { class: 'system', hidden: !system.length }, menu('', 'System', system.map(link)))),
       menu('account', S.me.name, [button('Change password', () => { closeMenus(); changePassword(); }), button('Sign out', () => post('logout').finally(signedOut))])),
-    h('div', { class: 'left' }, nav, controls), main, roster.el));
+    h('div', { class: 'left' }, nav, controls, version), main, roster.el));
   shown = location.hash;
   route(); roster.draw();
   connect();

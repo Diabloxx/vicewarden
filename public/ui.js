@@ -65,6 +65,17 @@ export function ask({ title, text, fields = [], confirm, danger, submit }) {
   dialog.showModal();
 }
 
+/** Copies text. Browsers only offer the clipboard on HTTPS and localhost, so a selected text box does it elsewhere. */
+export async function copy(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+  const box = h('textarea', { class: 'sr', readonly: true }, text), focus = document.activeElement;
+  (document.querySelector('dialog[open]') || document.body).append(box);
+  box.select();
+  const done = document.execCommand('copy');
+  box.remove(); focus?.focus();
+  if (!done) throw new Error('The browser blocked copying. Select the text instead.');
+}
+
 export const table = (heads, rows, empty) => rows.length
   ? h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, heads.map((x) => (Array.isArray(x) ? h('th', { class: x[1] }, x[0]) : h('th', {}, x))))), h('tbody', {}, rows)))
   : h('p', { class: 'empty' }, empty);
@@ -93,15 +104,15 @@ function thin(points, from, to, n = 360) {
   return [...slices.values()].map((s) => (s.some((p) => p.v === null) ? { t: s[0].t, v: null } : { t: s.at(-1).t, v: s.reduce((a, p) => a + p.v, 0) / s.length }));
 }
 /** One line over time, with a crosshair, a keyboard-readable summary and gaps where there is no data. */
-export function lineChart({ label, points, format, min = 1, from, to, integer, wide }) {
-  const W = wide ? wideWidth() : 560, H = wide ? 230 : 170, L = 44, R = 12, T = 10, B = 24;
+export function lineChart({ label, points, format, min = 1, unit = 1, from, to, integer, width: W, height: H }) {
+  const L = 52, R = 12, T = 10, B = 24;
   points = thin(points, from, to);
   const known = points.filter((p) => p.v !== null);
-  const box = h('div', { class: wide ? 'chart wide' : 'chart' });
+  const box = h('div', { class: 'chart fit' });
   if (known.length < 2) return h('p', { class: 'empty' }, 'Collecting data. The chart appears after about a minute.');
   const peak = Math.max(min, ...known.map((p) => p.v));
-  const raw = peak / 3, mag = 10 ** Math.floor(Math.log10(raw));
-  let step = [1, 2, 5, 10].map((k) => k * mag).find((s) => s >= raw);
+  const raw = peak / unit / Math.max(2, Math.round(H / 90)), mag = 10 ** Math.floor(Math.log10(raw));
+  let step = [1, 2, 5, 10].map((k) => k * mag).find((s) => s >= raw) * unit;
   if (integer) step = Math.max(1, Math.ceil(step));
   const top = step * Math.ceil(peak / step);
   const x = (t) => L + ((t - from) / (to - from)) * (W - L - R), y = (v) => H - B - (v / top) * (H - T - B);

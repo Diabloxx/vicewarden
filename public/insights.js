@@ -1,7 +1,7 @@
 // The dashboard, and why players leave.
 import { S, can, online } from '/store.js';
 import { icon } from '/icons.js';
-import { ask, button, bytes, donut, fill, get, h, legend, lineChart, plural, post, select, span, stackChart, table, toast, tr, when } from '/ui.js';
+import { ask, button, bytes, copy, donut, fill, get, h, legend, lineChart, plural, post, select, span, stackChart, table, toast, tr, when } from '/ui.js';
 import { profile } from '/players.js';
 
 // Fixed order and colour per cause, everywhere.
@@ -9,27 +9,40 @@ export const CAUSES = [['left', 'Left'], ['kick', 'Kicked'], ['server', 'Server 
 const count = (drops) => CAUSES.map(([id, label], i) => ({ id, label, slot: i + 1, n: drops.filter((d) => d[1] === id).length }));
 
 export function dashboard() {
-  const notes = h('div', { class: 'stack' }), cards = h('div', { class: 'cards3' }), main = h('section', { class: 'panel' }), charts = h('div', { class: 'split' }), side = h('div', { class: 'split' });
-  const causes = h('section', { class: 'panel' }), stats = h('section', { class: 'panel' }), ticks = h('section', { class: 'panel' });
+  const notes = h('div', { class: 'stack' }), cards = h('div', { class: 'cards3' }), plot = h('div', { class: 'plot' });
+  const causes = h('section', { class: 'panel' }), stats = h('section', { class: 'panel' }), ticks = h('section', { class: 'panel' }), title = h('h2');
   fill(cards, causes, stats, ticks);
-  let hours = 24, history = [];
-  const range = h('div', { class: 'seg', role: 'group', 'aria-label': 'Chart range' }, [1, 6, 24].map((n) => h('button', { type: 'button', 'aria-pressed': String(n === hours), onclick: (e) => { hours = n; for (const b of range.children) b.setAttribute('aria-pressed', String(b === e.target)); draw(); } }, `${n} h`)));
+  // One chart with a choice of what it shows, so the whole dashboard fits in the window.
+  const CHARTS = {
+    players: ['Players', 'Players online', (v) => String(Math.round(v)), { integer: true, min: 4 }],
+    tick: ['Tick time', 'Tick time, 95th percentile', (v) => `${+v.toFixed(2)} ms`, { min: 0.1 }],
+    cpu: ['CPU', 'Server CPU use', (v) => `${v < 10 ? +v.toFixed(1) : Math.round(v)}%`, { min: 5 }],
+    mem: ['Memory', 'Server memory', (v) => `${Math.round(v / 1048576)} MB`, { min: 48 * 1048576, unit: 1048576 }],
+  };
+  let hours = 24, shows = 'players', history = [];
+  const seg = (label, options, value, pick) => { const el = h('div', { class: 'seg', role: 'group', 'aria-label': label }, options.map(([id, text]) => h('button', { type: 'button', 'aria-pressed': String(id === value), onclick: (e) => { pick(id); for (const b of el.children) b.setAttribute('aria-pressed', String(b === e.target)); draw(); } }, text))); return el; };
   const draw = () => {
-    const to = Date.now(), from = to - hours * 3600e3, rows = history.filter((r) => r.t >= from);
-    const chart = (label, key, format, opt) => lineChart({ label, from, to, format, points: rows.map((r) => ({ t: r.t, v: r.up ? r[key] : null })), ...opt });
-    fill(main, h('div', { class: 'head' }, h('h2', {}, 'Players online'), range), chart('Players online', 'players', (v) => String(Math.round(v)), { integer: true, min: 4, wide: true }));
-    fill(charts, h('section', { class: 'panel' }, h('h2', {}, 'Tick time, 95th percentile'), chart('Tick time', 'tick', (v) => `${+v.toFixed(2)} ms`, { min: 0.1 })), h('section', { class: 'panel' }, h('h2', {}, 'Server CPU use'), chart('Server CPU use', 'cpu', (v) => `${v < 10 ? +v.toFixed(1) : Math.round(v)}%`, { min: 5 })));
+    const [, label, format, opt] = CHARTS[shows], to = Date.now(), from = to - hours * 3600e3, width = plot.clientWidth, height = plot.clientHeight;
+    title.textContent = label;
+    if (width && height) fill(plot, lineChart({ label, from, to, format, width, height, points: history.filter((r) => r.t >= from).map((r) => ({ t: r.t, v: r.up ? r[shows] : null })), ...opt }));
+  };
+  const main = h('section', { class: 'panel main-chart' }, h('div', { class: 'head' }, title, h('div', { class: 'row' }, seg('Chart', Object.entries(CHARTS).map(([id, c]) => [id, c[0]]), shows, (v) => { shows = v; }), seg('Chart range', [1, 6, 24].map((n) => [n, `${n} h`]), hours, (v) => { hours = v; }))), plot);
+  const sized = new ResizeObserver(draw);
+  sized.observe(plot);
+  const join = () => {
+    const j = S.info.join;
+    ask({ title: 'How players join', confirm: 'Copy details', text: 'In the SixM launcher: Servers, then Add server.', fields: [h('dl', { class: 'facts' }, h('dt', {}, 'Address'), h('dd', { class: 'mono wrap' }, j.address), h('dt', {}, 'Port'), h('dd', { class: 'mono' }, j.port), h('dt', {}, 'TLS key'), h('dd', { class: 'mono wrap' }, j.key))], submit: () => copy(`Address: ${j.address}\nPort: ${j.port}\nTLS key: ${j.key}`).then(() => 'Join details copied') });
   };
   const load = () => Promise.all([get('history'), get('drops', { hours: 6 })]).then(([rows, d]) => {
     history = rows; draw(); onState();
-    fill(causes, h('div', { class: 'head' }, h('h2', {}, 'Why players left, last 6 h'), h('a', { href: '#/drops', class: 'small' }, 'Details')), d.drops.length ? donut(count(d.drops)) : h('p', { class: 'empty' }, 'Nobody has left in the last 6 hours.'));
+    fill(causes, h('div', { class: 'head' }, h('h2', {}, 'Why players left (6 h)'), h('a', { href: '#/drops', class: 'small' }, 'Details')), d.drops.length ? donut(count(d.drops)) : h('p', { class: 'empty' }, 'Nobody has left in the last 6 hours.'));
   }, () => {});
   const stat = (name, value, label) => h('div', { class: 'stat' }, icon(name), h('div', {}, h('div', { class: 'value' }, value), h('div', { class: 'muted small' }, label)));
   function onState() {
     const x = S.state?.health, up = history.length ? (100 * history.filter((r) => r.up).length) / history.length : null, seen = history.filter((r) => r.up).map((r) => r.players).sort((a, b) => a - b);
-    fill(stats, h('h2', {}, 'Server'), stat('clock', up === null ? '–' : `${up === 100 ? 100 : Math.min(99.99, up).toFixed(2)}%`, 'Uptime, last 24 h'), stat('trend', seen.length ? String(seen[Math.floor(seen.length / 2)]) : '–', 'Median players, last 24 h'), stat('memory', x ? bytes(x.process.working_set_bytes) : '–', 'Server memory'), stat('resources', x ? `${x.resources.started} of ${x.resources.total}` : '–', x?.resources.failed ? `resources running, ${x.resources.failed} failed` : 'resources running'));
+    fill(stats, h('div', { class: 'head' }, h('h2', {}, 'Server'), S.info?.join.key && h('button', { type: 'button', class: 'link small', onclick: join }, 'How to join')), stat('clock', up === null ? '–' : `${up === 100 ? 100 : Math.min(99.99, up).toFixed(2)}%`, 'Uptime, last 24 h'), stat('trend', seen.length ? String(seen[Math.floor(seen.length / 2)]) : '–', 'Median players, last 24 h'), stat('memory', x ? bytes(x.process.working_set_bytes) : '–', 'Server memory'), stat('resources', x ? `${x.resources.started} of ${x.resources.total}` : '–', x?.resources.failed ? `resources running, ${x.resources.failed} failed` : 'resources running'));
     const t = online() && S.state.ticks, top = t ? Math.max(1, ...t) : 1;
-    fill(ticks, h('h2', {}, 'Tick time, last minute'), t ? [h('div', { class: 'bars' }, [['Median', t[0]], ['95%', t[1]], ['99%', t[2]], ['Slowest', t[3]]].map(([label, v]) => { const bar = h('div', { class: 'fill' }); bar.style.width = `${Math.max(0.5, (100 * v) / top)}%`; return [h('span', { class: 'muted' }, label), h('div', { class: 'bar' }, bar), h('span', { class: 'num' }, `${v < 10 ? v.toFixed(2) : v.toFixed(0)} ms`)]; })), h('p', { class: 'hint' }, 'How long the server takes per tick. Above 50 ms it falls behind and players notice.')] : h('p', { class: 'empty' }, online() ? 'SixM reports this once a minute.' : 'The server is not running.'));
+    fill(ticks, h('h2', {}, 'Tick time, last minute'), t ? [h('div', { class: 'bars' }, [['Median', t[0]], ['95%', t[1]], ['99%', t[2]], ['Slowest', t[3]]].map(([label, v]) => { const bar = h('div', { class: 'fill' }); bar.style.width = `${Math.max(0.5, (100 * v) / top)}%`; return [h('span', { class: 'muted' }, label), h('div', { class: 'bar' }, bar), h('span', { class: 'num' }, `${v < 10 ? v.toFixed(2) : v.toFixed(0)} ms`)]; })), h('p', { class: 'hint' }, 'Above 50 ms per tick the server falls behind and players notice.')] : h('p', { class: 'empty' }, online() ? 'SixM reports this once a minute.' : 'The server is not running.'));
     const v = S.info?.versions, recent = x?.errors.recent || [];
     fill(notes,
       x && x.health.status !== 'ok' && h('div', { class: 'note warn' }, `Server health: ${x.health.reasons.join('; ') || x.health.status}`),
@@ -38,19 +51,10 @@ export function dashboard() {
         h('span', {}, `SixM ${v.latest} is available. You run ${v.current}. ${v.auto ? 'It installs by itself within the hour once nobody is playing.' : v.service ? 'Auto-update is off. Run sudo sixm update on the server to install it.' : ''}`),
         (v.auto || !v.service) && can('server.control') && button('Install now', () => ask({ title: `Update to ${v.latest}`, confirm: 'Install update', text: 'The server restarts during the update. Nothing is installed while someone is playing. The world is backed up first.', submit: () => post('server/update').then((r) => { S.loadInfo(); return r.version ? `Updated to SixM ${r.version}` : 'Update started. The console shows when the server is back.'; }) }), 'small')));
   }
-  const facts = () => {
-    if (!S.info) return;
-    const j = S.info.join, r = S.info.registration;
-    fill(side,
-      h('section', { class: 'panel' }, h('div', { class: 'head' }, h('h2', {}, 'How players join'), j.key && button('Copy details', () => navigator.clipboard.writeText(`Address: ${j.address}\nPort: ${j.port}\nTLS key: ${j.key}`).then(() => toast('Join details copied'), () => toast('The browser blocked copying. Select the text instead.', true)), 'small')),
-        h('p', { class: 'muted' }, 'In the SixM launcher: Servers, then Add server.'),
-        j.key ? h('dl', { class: 'facts' }, h('dt', {}, 'Address'), h('dd', { class: 'mono wrap' }, j.address), h('dt', {}, 'Port'), h('dd', { class: 'mono' }, j.port), h('dt', {}, 'TLS key'), h('dd', { class: 'mono wrap' }, j.key)) : h('p', { class: 'empty' }, 'Available once the server has started.')),
-      h('section', { class: 'panel' }, h('h2', {}, 'About this server'), h('dl', { class: 'facts' }, h('dt', {}, 'SixM version'), h('dd', {}, S.info.versions.current || 'Unknown'), h('dt', {}, 'Launcher list'), h('dd', { class: 'wrap' }, r ? r.message || r.state : ['Not registered. ', can('config') ? h('a', { href: '#/settings/launcher' }, 'List it in the launcher') : null]), h('dt', {}, 'Automatic crash restarts'), h('dd', {}, String(S.state?.unit.crashes ?? 0)))));
-  };
-  fill(causes, h('h2', {}, 'Why players left, last 6 h'), h('p', { class: 'empty' }, 'Loading'));
-  load(); facts(); onState();
+  fill(causes, h('h2', {}, 'Why players left (6 h)'), h('p', { class: 'empty' }, 'Loading'));
+  load(); onState();
   const timer = setInterval(load, 30000);
-  return { title: 'Dashboard', wide: true, el: [h('h1', { class: 'sr' }, 'Dashboard'), notes, cards, main, charts, side], onState, onInfo: () => { facts(); onState(); }, close: () => clearInterval(timer) };
+  return { title: 'Dashboard', wide: true, el: [h('h1', { class: 'sr' }, 'Dashboard'), notes, cards, main], onState, onInfo: onState, close: () => { clearInterval(timer); sized.disconnect(); } };
 }
 
 const RANGES = [[24, 'Last 24 hours, by hour'], [168, 'Last 7 days, by hour'], [720, 'Last 30 days, by day'], [2160, 'Last 90 days, by day']];
