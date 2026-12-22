@@ -25,8 +25,9 @@ export function dashboard() {
   const draw = () => {
     const [, label, format, opt] = CHARTS[shows], to = Date.now(), from = to - hours * 3600e3, width = plot.clientWidth, height = plot.clientHeight;
     title.textContent = label;
-    key.hidden = shows !== 'players';
+    
     const seen = history.filter((r) => r.t >= from), heat = shows === 'players' && seen.map((r) => ({ t: r.t, v: r.up ? r.tick : null }));
+    key.hidden = !heat || !heat.some((r) => r.v !== null);
     if (width && height) fill(plot, lineChart({ label, heat, from, to, format, width, height, points: seen.map((r) => ({ t: r.t, v: r.up ? r[shows] : null })), ...opt }));
   };
   const main = h('section', { class: 'panel main-chart' }, h('div', { class: 'head' }, title, h('div', { class: 'row' }, seg('Chart', Object.entries(CHARTS).map(([id, c]) => [id, c[0]]), shows, (v) => { shows = v; }), seg('Chart range', [1, 6, 24].map((n) => [n, `${n} h`]), hours, (v) => { hours = v; }))), plot, key);
@@ -47,7 +48,7 @@ export function dashboard() {
     const t = online() && S.state.ticks, top = t ? Math.max(1, ...t) : 1;
     fill(ticks, h('h2', {}, 'Tick time, last minute'), t ? [h('div', { class: 'bars' }, [['Median', t[0]], ['95%', t[1]], ['99%', t[2]], ['Slowest', t[3]]].map(([label, v]) => { const bar = h('div', { class: 'fill' }); bar.style.width = `${Math.max(0.5, (100 * v) / top)}%`; return [h('span', { class: 'muted' }, label), h('div', { class: 'bar' }, bar), h('span', { class: 'num' }, `${v < 10 ? v.toFixed(2) : v.toFixed(0)} ms`)]; })), h('p', { class: 'hint' }, 'Above 50 ms per tick the server falls behind and players notice.')] : h('p', { class: 'empty' }, online() ? 'SixM reports this once a minute.' : 'The server is not running.'));
     const v = S.info?.versions, recent = x?.errors.recent || [];
-    const p = S.info?.panel;
+    const p = S.panel;
     fill(notes,
       p?.latest && can('users') && h('div', { class: 'note' }, h('span', {}, `ViceWarden ${p.latest} is available. You run ${p.current}. `, h('a', { href: p.page, target: '_blank', rel: 'noreferrer' }, 'What is new'), p.error && h('span', { class: 'wrap' }, ` The last update did not work: ${p.error}`)), button('Update', updatePanel, 'small')),
       x && x.health.status !== 'ok' && h('div', { class: 'note warn' }, `Server health: ${x.health.reasons.join('; ') || x.health.status}`),

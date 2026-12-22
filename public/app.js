@@ -55,7 +55,7 @@ const left = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${M
 
 let drawn = '', version;
 function drawControls() {
-  version.textContent = S.info?.versions.current ? `SixM ${S.info.versions.current} · ViceWarden ${S.info.panel.current}` : '';
+  version.textContent = [S.info?.versions.current && `SixM ${S.info.versions.current}`, S.panel && `ViceWarden ${S.panel.current}`].filter(Boolean).join(' · ');
   const s = S.state, [tone, label] = describe(), up = s?.unit.active === 'active', busy = !!s?.busy, x = s?.health, may = can('server.control');
   const name = x?.server.name || S.info?.settings.name || 'SixM server', c = s?.countdown, next = s?.next;
   const facts = [['Server', label, tone], ['Uptime', x ? span(x.server.uptime_s * 1000) : '–'], ['Players', `${s?.players.length ?? 0} / ${x?.sessions.capacity ?? S.info?.settings.maxPlayers ?? '–'}`], ['Allowlist', S.info ? (S.info.settings.allowlist ? 'On' : 'Off') : '–'], ...(s?.unit.crashes ? [['Crash restarts', String(s.unit.crashes), 'warn']] : []), ['Maintenance', x ? (x.server.maintenance ? 'On' : 'Off') : '–', x?.server.maintenance ? 'warn' : '']];
@@ -119,7 +119,12 @@ function route() {
   scrollTo(0, 0);
 }
 const closeMenus = (except) => { for (const d of app.querySelectorAll('details[open]')) if (d !== except) d.open = false; app.querySelector('.shell')?.classList.remove('open'); };
-S.loadInfo = () => get('info').then((r) => { S.info = r; if (S.me && controls) drawControls(); page?.onInfo?.(); }, () => {});
+const shownInfo = () => { if (S.me && controls) drawControls(); page?.onInfo?.(); };
+S.loadInfo = () => {
+  // Apart from each other, so the panel can still be updated while the SixM server has a problem.
+  if (can('users')) get('panel').then((r) => { S.panel = r; shownInfo(); }, () => {});
+  return get('info').then((r) => { S.info = r; shownInfo(); }, () => {});
+};
 function connect() {
   stream?.close();
   stream = new EventSource('/api/events');

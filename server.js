@@ -36,8 +36,8 @@ const routes = {
   'GET /api/state': ['view', () => ops.state],
   'GET /api/history': ['view', () => ops.getHistory()],
   'GET /api/info': ['view', async () => {
-    const [join, versions, registration, settings, own] = await Promise.all([world.joinInfo(), world.versions(), world.registration(), world.readSettings(), panel.status()]);
-    return { join, versions, panel: own, registration, settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    const [join, versions, registration, settings] = await Promise.all([world.joinInfo(), world.versions(), world.registration(), world.readSettings()]);
+    return { join, versions, registration, settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   }],
 
   'POST /api/server/start': ['server.control', () => ops.power('start'), 'server.start'],

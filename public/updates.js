@@ -6,13 +6,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function checkPanel() {
   try {
-    S.info.panel = await post('panel/check');
-    if (S.info.panel.latest) return updatePanel();
-    toast(`ViceWarden ${S.info.panel.current} is the newest version`);
+    S.panel = await post('panel/check');
+    if (S.panel.latest) return updatePanel();
+    toast(`ViceWarden ${S.panel.current} is the newest version`);
   } catch (err) { toast(err.message, true); }
 }
 export function updatePanel() {
-  const p = S.info.panel;
+  const p = S.panel;
   if (p.setup) return ask({ title: `Update to ${p.latest}`, confirm: 'OK', text: 'This server needs one last update by hand. In the panel folder on the server, run git pull and then sudo ./install.sh. After that, this button does it.', submit: async () => '' });
   if (p.waiting) return toast('The update is installed. Stop the panel and start it again.');
   ask({
