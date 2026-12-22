@@ -146,13 +146,10 @@ function connect() {
 function signedOut() { if (S.updating) return location.reload(); if (!S.me) return; S.me = null; stream?.close(); stream = null; page?.close?.(); page = null; S.dirty = () => false; document.querySelectorAll('dialog').forEach((d) => d.remove()); document.title = 'ViceWarden'; gate(false, S.info?.settings.name); }
 async function boot() {
   let r;
-  try { r = await get('me'); } catch { return void setTimeout(boot, 3000); }
+  try { r = await get('me'); } catch { fill(app, h('div', { class: 'gate' }, brand(), h('p', { class: 'muted' }, 'The panel is not answering. Trying again.'))); return void setTimeout(boot, 3000); }
   if (!r.user) return gate(r.setup, r.server);
   S.me = r.user;
-  if (can('users')) {
-    const g = await get('guide').catch(() => null);
-    if (g && !g.done) return showGuide(app, brand, boot);
-  }
+  if (r.guide && can('users')) return showGuide(app, brand, boot);
   const link = ([id, label, , , ic]) => h('a', { href: `#/${id}` }, ic && ic !== 'system' && icon(ic), label), pages = allowed(), system = pages.filter((p) => p[4] === 'system');
   main = h('main'); controls = h('section', { class: 'panel controls', 'aria-label': 'Server controls' }); roster = makeRoster(); version = h('p', { class: 'version' }); drawn = '';
   nav = h('section', { class: 'panel' }, h('strong', { class: 'server-name' }), h('nav', { 'aria-label': 'Server' }, pages.filter((p) => p[4] && p[4] !== 'system').map(link)));

@@ -203,7 +203,7 @@ async function handleApi(req, res, url) {
   if (id === 'GET /api/me') {
     // The name is public anyway: the server tells it to every launcher.
     const server = await world.readSettings().then((s) => s.name, () => '');
-    return { user: auth.currentUser(req), setup: auth.needsSetup(), server };
+    return { user: auth.currentUser(req), setup: auth.needsSetup(), server, guide: !(await guide.isDone()) };
   }
   if (id === 'POST /api/setup') { const name = await auth.setup(req, res, body); await ops.audit(name, 'panel.setup'); return {}; }
   if (id === 'POST /api/login') { const name = await auth.login(req, res, body); await ops.audit(name, 'login'); return {}; }
