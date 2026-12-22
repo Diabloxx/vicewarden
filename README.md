@@ -68,7 +68,9 @@ name at the top right, then **Check for updates**. If someone is playing, choose
 backed up, the download is checked, and the server restarts on the new version. On a service install a small root service runs
 SixM's own `sixm update`; the panel can start it, but not choose what it installs.
 
-**ViceWarden:** the panel asks GitHub every six hours whether there is a new release, and shows owners the same kind of notice.
+**ViceWarden:** the panel asks GitHub every 15 minutes whether there is a new release, and shows owners the same kind of notice.
+
+While an update waits, every other page has an **Update available** button at the top that leads to the notice.
 
 | Install | What the button does |
 |---|---|
@@ -134,4 +136,4 @@ start, stop, backup, restore, a crash and an update from an older SixM. `npm run
 all of them on Linux and Windows, and also installs and updates the Linux service.
 
 To release a version, raise `version` in `package.json` and push to `main`. When every test passes, GitHub Actions publishes the
-release, and panels offer it within six hours.
+release, and panels offer it within 20 minutes.
