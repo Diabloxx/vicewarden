@@ -103,12 +103,15 @@ function thin(points, from, to, n = 360) {
   for (const p of points) { const i = Math.floor(((p.t - from) / (to - from)) * n); slices.has(i) ? slices.get(i).push(p) : slices.set(i, [p]); }
   return [...slices.values()].map((s) => (s.some((p) => p.v === null) ? { t: s[0].t, v: null } : { t: s.at(-1).t, v: s.reduce((a, p) => a + p.v, 0) / s.length }));
 }
+// Tick time levels for the background of a chart. Fixed, so a colour always means the same and a fast server looks calm.
+const HEAT = [[1, 'under 1 ms'], [5, '1–5 ms'], [20, '5–20 ms'], [50, '20–50 ms'], [Infinity, 'over 50 ms']];
+export const heatLegend = () => h('div', { class: 'legend heat' }, h('span', { class: 'muted' }, 'Background: tick time'), HEAT.map(([, label], i) => h('span', { class: `key h${i}` }, label)));
 /** One line over time, with a crosshair, a keyboard-readable summary and gaps where there is no data. */
-export function lineChart({ label, points, format, min = 1, unit = 1, from, to, integer, width: W, height: H }) {
+export function lineChart({ label, points, format, min = 1, unit = 1, from, to, integer, width: W, height: H, heat }) {
   const L = 52, R = 12, T = 10, B = 24;
   points = thin(points, from, to);
   const known = points.filter((p) => p.v !== null);
-  const box = h('div', { class: 'chart fit' });
+  const box = h('div', { class: heat ? 'chart fit on-heat' : 'chart fit' });
   if (known.length < 2) return h('p', { class: 'empty' }, 'Collecting data. The chart appears after about a minute.');
   const peak = Math.max(min, ...known.map((p) => p.v));
   const raw = peak / unit / Math.max(2, Math.round(H / 90)), mag = 10 ** Math.floor(Math.log10(raw));
@@ -117,6 +120,14 @@ export function lineChart({ label, points, format, min = 1, unit = 1, from, to, 
   const top = step * Math.ceil(peak / step);
   const x = (t) => L + ((t - from) / (to - from)) * (W - L - R), y = (v) => H - B - (v / top) * (H - T - B);
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${label}: now ${format(known.at(-1).v)}, highest ${format(Math.max(...known.map((p) => p.v)))}` });
+  // Each column shows its slowest minute, so a short hiccup is still visible in a whole day.
+  const slices = Math.max(1, Math.min(Math.floor((W - L - R) / 6), Math.floor((to - from) / 60e3))), slice = (t) => Math.min(slices - 1, Math.floor(((t - from) / (to - from)) * slices)), slow = [];
+  for (const p of heat || []) if (p.v !== null) slow[slice(p.t)] = Math.max(slow[slice(p.t)] ?? 0, p.v);
+  const level = (i) => (slow[i] === undefined ? -1 : HEAT.findIndex(([below]) => slow[i] < below));
+  for (let i = 0, j; i < slices; i = j) {
+    for (j = i + 1; j < slices && level(j) === level(i);) j++;
+    if (level(i) >= 0) root.append(svg('rect', { class: `heat h${level(i)}`, x: L + (i / slices) * (W - L - R), width: ((j - i) / slices) * (W - L - R), y: T, height: H - T - B }));
+  }
   for (let v = 0; v <= top + step / 1e6; v += step) {
     root.append(svg('line', { class: v ? 'grid' : 'axis', x1: L, x2: W - R, y1: y(v), y2: y(v) }), svg('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, format(v)));
   }
@@ -125,7 +136,7 @@ export function lineChart({ label, points, format, min = 1, unit = 1, from, to, 
   const flush = () => {
     if (run.length > 1) {
       const d = run.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
-      root.append(svg('path', { class: 'area', d: `${d}L${x(run.at(-1).t)} ${y(0)}L${x(run[0].t)} ${y(0)}Z` }), svg('path', { class: 'line', d }));
+      root.append(heat ? svg('path', { class: 'halo', d }) : svg('path', { class: 'area', d: `${d}L${x(run.at(-1).t)} ${y(0)}L${x(run[0].t)} ${y(0)}Z` }), svg('path', { class: 'line', d }));
     }
     run = [];
   };
@@ -141,7 +152,8 @@ export function lineChart({ label, points, format, min = 1, unit = 1, from, to, 
     const p = known.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
     cross.setAttribute('x1', x(p.t)); cross.setAttribute('x2', x(p.t)); cross.setAttribute('visibility', 'visible');
     dot.setAttribute('cx', x(p.t)); dot.setAttribute('cy', y(p.v));
-    fill(tip, h('b', {}, format(p.v)), clock(p.t));
+    const ms = slow[slice(p.t)];
+    fill(tip, h('b', {}, format(p.v)), clock(p.t), ms !== undefined && h('div', {}, `Tick time ${ms < 10 ? ms.toFixed(2) : ms.toFixed(0)} ms`));
     tip.hidden = false;
     const px = left + x(p.t) * scale;
     tip.style.left = px > r.width / 2 ? 'auto' : `${px + 12}px`;

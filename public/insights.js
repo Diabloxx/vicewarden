@@ -1,7 +1,7 @@
 // The dashboard, and why players leave.
 import { S, can, online } from '/store.js';
 import { icon } from '/icons.js';
-import { ask, button, bytes, copy, donut, fill, get, h, legend, lineChart, plural, post, select, span, stackChart, table, toast, tr, when } from '/ui.js';
+import { ask, button, bytes, copy, donut, fill, get, h, heatLegend, legend, lineChart, plural, post, select, span, stackChart, table, toast, tr, when } from '/ui.js';
 import { profile } from '/players.js';
 
 // Fixed order and colour per cause, everywhere.
@@ -10,7 +10,7 @@ const count = (drops) => CAUSES.map(([id, label], i) => ({ id, label, slot: i + 
 
 export function dashboard() {
   const notes = h('div', { class: 'stack' }), cards = h('div', { class: 'cards3' }), plot = h('div', { class: 'plot' });
-  const causes = h('section', { class: 'panel' }), stats = h('section', { class: 'panel' }), ticks = h('section', { class: 'panel' }), title = h('h2');
+  const causes = h('section', { class: 'panel' }), stats = h('section', { class: 'panel' }), ticks = h('section', { class: 'panel' }), title = h('h2'), key = heatLegend();
   fill(cards, causes, stats, ticks);
   // One chart with a choice of what it shows, so the whole dashboard fits in the window.
   const CHARTS = {
@@ -24,9 +24,11 @@ export function dashboard() {
   const draw = () => {
     const [, label, format, opt] = CHARTS[shows], to = Date.now(), from = to - hours * 3600e3, width = plot.clientWidth, height = plot.clientHeight;
     title.textContent = label;
-    if (width && height) fill(plot, lineChart({ label, from, to, format, width, height, points: history.filter((r) => r.t >= from).map((r) => ({ t: r.t, v: r.up ? r[shows] : null })), ...opt }));
+    key.hidden = shows !== 'players';
+    const seen = history.filter((r) => r.t >= from), heat = shows === 'players' && seen.map((r) => ({ t: r.t, v: r.up ? r.tick : null }));
+    if (width && height) fill(plot, lineChart({ label, heat, from, to, format, width, height, points: seen.map((r) => ({ t: r.t, v: r.up ? r[shows] : null })), ...opt }));
   };
-  const main = h('section', { class: 'panel main-chart' }, h('div', { class: 'head' }, title, h('div', { class: 'row' }, seg('Chart', Object.entries(CHARTS).map(([id, c]) => [id, c[0]]), shows, (v) => { shows = v; }), seg('Chart range', [1, 6, 24].map((n) => [n, `${n} h`]), hours, (v) => { hours = v; }))), plot);
+  const main = h('section', { class: 'panel main-chart' }, h('div', { class: 'head' }, title, h('div', { class: 'row' }, seg('Chart', Object.entries(CHARTS).map(([id, c]) => [id, c[0]]), shows, (v) => { shows = v; }), seg('Chart range', [1, 6, 24].map((n) => [n, `${n} h`]), hours, (v) => { hours = v; }))), plot, key);
   const sized = new ResizeObserver(draw);
   sized.observe(plot);
   const join = () => {
