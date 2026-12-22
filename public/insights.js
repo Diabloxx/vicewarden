@@ -25,7 +25,6 @@ export function dashboard() {
   const draw = () => {
     const [, label, format, opt] = CHARTS[shows], to = Date.now(), from = to - hours * 3600e3, width = plot.clientWidth, height = plot.clientHeight;
     title.textContent = label;
-    
     const seen = history.filter((r) => r.t >= from), heat = shows === 'players' && seen.map((r) => ({ t: r.t, v: r.up ? r.tick : null }));
     key.hidden = !heat || !heat.some((r) => r.v !== null);
     if (width && height) fill(plot, lineChart({ label, heat, from, to, format, width, height, points: seen.map((r) => ({ t: r.t, v: r.up ? r[shows] : null })), ...opt }));

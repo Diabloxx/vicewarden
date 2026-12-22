@@ -156,6 +156,7 @@ echo "The panel is running. Open it at:"
 "$NODE" -e 'import(process.argv[1]).then((m) => m.addresses(process.argv[2], process.argv[3]).forEach((a) => console.log(`  ${a}`)))' "$APP/lib/network.js" "$BIND" "$PORT"
 [ ! -f "$STATE/setup-pin" ] || echo "Setup PIN for the first sign-in: $(cat "$STATE/setup-pin")"
 if [ "$BIND" != 127.0.0.1 ] && systemctl is-active --quiet ufw; then
-    echo "The ufw firewall is on. If another device cannot open the panel, allow your local network, for example:"
-    echo "  sudo ufw allow from 192.168.0.0/16 to any port $PORT proto tcp"
+    echo "The ufw firewall is on. If another device cannot open the panel, allow your local network:"
+    NETS=$(ip -o -4 route show proto kernel scope link 2>/dev/null | awk '$3 !~ /^(docker|br-|veth|virbr|tailscale|tun|wg)/ && $1 ~ /\// && !seen[$1]++ {print $1}') || true
+    for net in ${NETS:-192.168.0.0/16}; do echo "  sudo ufw allow from $net to any port $PORT proto tcp"; done
 fi

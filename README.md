@@ -81,7 +81,7 @@ You can still update by hand: `git pull`, then `sudo ./install.sh` for a service
 
 The panel answers on this machine, the local network and VPNs such as Tailscale: `http://<address of the server>:40150`. It
 refuses connections from public addresses. If another device cannot open it, allow the port in the server's firewall for your
-local network only, for example `sudo ufw allow from 192.168.0.0/16 to any port 40150 proto tcp`.
+local network only, for example `sudo ufw allow from 192.168.0.0/16 to any port 40150 proto tcp` (use the range of your own network).
 
 The panel speaks plain HTTP. Do not forward its port on your router. For access over the internet, use Tailscale or another
 VPN, or an HTTPS reverse proxy or Cloudflare Tunnel on the server that points to `http://127.0.0.1:40150`. A proxy has to pass
