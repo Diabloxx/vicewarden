@@ -13,7 +13,7 @@ const app = document.getElementById('app');
 let page = null, stream = null, controls, nav, main, roster, shown = '';
 
 // ---- sign in -----------------------------------------------------------------------------------
-const brand = () => h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), 'Panel for SixM');
+const brand = () => h('div', { class: 'brand' }, h('img', { src: '/icon.svg', alt: '' }), h('span', {}, 'ViceWarden ', h('small', {}, 'for SixM')));
 function gate(setup, server) {
   const form = h('form', { class: 'panel', onsubmit: async (e) => {
     e.preventDefault();
@@ -136,7 +136,7 @@ function connect() {
   stream.addEventListener('event', (e) => page?.onEvent?.(JSON.parse(e.data)));
   stream.addEventListener('error', () => { first = true; const again = () => { if (stream?.readyState === EventSource.CLOSED) setTimeout(connect, 3000); }; get('me').then((r) => (r.user ? again() : signedOut()), again); });
 }
-function signedOut() { if (!S.me) return; S.me = null; stream?.close(); stream = null; page?.close?.(); page = null; S.dirty = () => false; document.querySelectorAll('dialog').forEach((d) => d.remove()); document.title = 'Panel for SixM'; gate(false, S.info?.settings.name); }
+function signedOut() { if (!S.me) return; S.me = null; stream?.close(); stream = null; page?.close?.(); page = null; S.dirty = () => false; document.querySelectorAll('dialog').forEach((d) => d.remove()); document.title = 'ViceWarden'; gate(false, S.info?.settings.name); }
 async function boot() {
   let r;
   try { r = await get('me'); } catch { return void setTimeout(boot, 3000); }

@@ -1,5 +1,5 @@
 {
-  "name": "unscripted-panel",
+  "name": "vicewarden",
   "version": "1.0.0",
   "private": true,
   "description": "A web panel for SixM servers",
@@ -10,6 +10,6 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "test:install": "node scripts/install-test.mjs"
+    "test:install": "node scripts/try-install.mjs"
   }
 }

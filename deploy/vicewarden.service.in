@@ -1,5 +1,5 @@
 [Unit]
-Description=Panel for SixM
+Description=ViceWarden
 After=network.target sixm.service
 
 [Service]
@@ -7,11 +7,11 @@ User=sixm
 Group=sixm
 # Reads the game server's log.
 SupplementaryGroups=systemd-journal
-StateDirectory=unscripted-panel
+StateDirectory=vicewarden
 StateDirectoryMode=0700
-WorkingDirectory=/opt/unscripted-panel
+WorkingDirectory=/opt/vicewarden
 Environment=PANEL_MODE=systemd PANEL_BIND=@BIND@ PANEL_PORT=@PORT@ NODE_NO_WARNINGS=1
-ExecStart=@NODE@ /opt/unscripted-panel/server.js
+ExecStart=@NODE@ /opt/vicewarden/server.js
 Restart=on-failure
 RestartSec=5
 UMask=0077

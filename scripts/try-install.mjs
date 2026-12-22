@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import * as detect from '../lib/detect.js';
 
 const root = path.resolve(import.meta.dirname, '..'), home = await fs.mkdtemp(path.join(os.tmpdir(), 'panel-install-'));
 const PORT = 40990, GAME = 31990, password = 'only for this test';
@@ -27,6 +28,7 @@ function start() {
   panel.gone = new Promise((r) => panel.once('exit', r));
   for (const s of [panel.stdout, panel.stderr]) s.on('data', (d) => { output += d; });
 }
+const servers = async () => (await detect.running()).filter((p) => path.relative(p.data, path.join(home, 'sixm-data')) === '').length;
 const signIn = () => until('sign-in', () => post('login', { name: 'tester', password }));
 const running = () => get('state').then((s) => s.api);
 let bad = false;
@@ -57,7 +59,9 @@ try {
   start();
   await signIn();
   await until('recovered after the panel was killed', running);
+  assert.equal(await servers(), 1, 'the old server is still there');
   await post('server/stop');
+  assert.equal(await servers(), 0, 'a server is left');
   console.log('PASS');
 } catch (err) { bad = true; console.error(err, `\n--- panel output\n${output}`); } finally {
   panel.kill();

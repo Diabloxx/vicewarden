@@ -5,7 +5,7 @@ const STAGES = ['Your account', 'Platform', 'Server', 'Let players in'];
 export const progress = (at) => h('ol', { class: 'steps', 'aria-label': 'Setup steps' }, STAGES.map((s, i) => h('li', { 'aria-current': i === at ? 'step' : undefined, class: i < at ? 'past' : '' }, s)));
 const code = (text) => h('div', { class: 'code-line' }, h('code', {}, text), button('Copy', () => navigator.clipboard.writeText(text).then(() => toast('Copied'), () => toast('The browser blocked copying. Select the text instead.', true)), 'small'));
 const quote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
-const REPO = 'https://github.com/Diabloxx/sixm-txadmin';
+const REPO = 'https://github.com/Diabloxx/vicewarden';
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noreferrer' }, text);
 
 /** Shows the guide in root and calls done() when it is finished or skipped. */

@@ -1,4 +1,4 @@
-// Panel for SixM: HTTP server and routes. No dependencies; needs Node 22.13 or newer.
+// ViceWarden: HTTP server and routes. No dependencies; needs Node 22.13 or newer.
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -247,7 +247,7 @@ await sixm.followLog();
 await ops.startOps();
 server.on('error', (err) => { console.error(err.code === 'EADDRINUSE' ? `Port ${env.port} is in use. Is the panel already running? Set PANEL_PORT to use another port.` : err.message); process.kill(process.pid, 'SIGTERM'); });
 server.listen(env.port, env.bind, () => {
-  console.log(`Panel for SixM on http://${env.bind}:${env.port}`);
+  console.log(`ViceWarden on http://${env.bind}:${env.port}`);
   if (pin) console.log(`First start: open that address in your browser and enter setup PIN ${pin}`);
 });
 let closing = false;

@@ -1,4 +1,4 @@
-# Panel for SixM
+# ViceWarden
 
 A web panel for [SixM](https://sixm.win) servers on Linux and Windows, in the spirit of txAdmin. It is a community project,
 not made by or affiliated with SixM or txAdmin.
@@ -92,7 +92,7 @@ Panel roles are separate from in-game staff, which you set on the Admins page.
 | Start, stop, restart, update | SixM's own start script and stop file | systemd, allowed for exactly those actions by a polkit rule |
 | Log | The server's output | `journalctl -u sixm.service` |
 | Player list | Read-only from `state/gameplay.db` | the same |
-| Panel data | `data/panel` in this folder | `/var/lib/unscripted-panel` |
+| Panel data | `data/panel` in this folder | `/var/lib/vicewarden` |
 
 Settings from the environment: `PANEL_PORT`, `PANEL_BIND`, and `PANEL_HOME` for the data folder.
 

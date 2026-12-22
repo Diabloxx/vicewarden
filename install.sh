@@ -8,8 +8,8 @@
 #
 # The first run turns on SixM's management API on 127.0.0.1, which needs one restart of the game server.
 set -euo pipefail
-APP=/opt/unscripted-panel STATE=/var/lib/unscripted-panel DATA=/srv/sixm/sixm-data
-UNIT=/etc/systemd/system/unscripted-panel.service RULES=/etc/polkit-1/rules.d/50-unscripted-panel.rules
+APP=/opt/vicewarden STATE=/var/lib/vicewarden DATA=/srv/sixm/sixm-data
+UNIT=/etc/systemd/system/vicewarden.service RULES=/etc/polkit-1/rules.d/50-vicewarden.rules
 NAME="" BIND="" PORT="" UNINSTALL=0 PURGE=0 SIXM=0 SIXM_ARGS=()
 die() { echo "error: $*" >&2; exit 1; }
 while [ $# -gt 0 ]; do
@@ -28,7 +28,7 @@ done
 [ "$(id -u)" = 0 ] || die "run it with sudo: sudo ./install.sh"
 
 if [ "$UNINSTALL" = 1 ]; then
-    systemctl disable --quiet --now unscripted-panel 2>/dev/null || true
+    systemctl disable --quiet --now vicewarden 2>/dev/null || true
     rm -f "$UNIT" "$RULES"
     rm -rf "$APP"
     systemctl daemon-reload
@@ -46,7 +46,7 @@ PORT=${PORT:-$(old PANEL_PORT)}; PORT=${PORT:-40150}
 [[ $PORT =~ ^[0-9]+$ ]] && [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ] || die "--port must be 1024 to 65535"
 NODE=$(PATH=/usr/local/bin:/usr/bin:/bin command -v node) || die "Node.js 22.13 or newer is needed in /usr/bin or /usr/local/bin"
 "$NODE" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' || die "Node.js 22.13 or newer is needed (this is $("$NODE" -v))"
-if ! systemctl is-active --quiet unscripted-panel && ss -Hltn "sport = :$PORT" | grep -q .; then die "port $PORT is in use. Choose another with --port"; fi
+if ! systemctl is-active --quiet vicewarden && ss -Hltn "sport = :$PORT" | grep -q .; then die "port $PORT is in use. Choose another with --port"; fi
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ ! -f "$DATA/server.toml" ] || [ ! -f /etc/systemd/system/sixm.service ]; then
     if [ "$SIXM" = 0 ]; then
@@ -107,15 +107,15 @@ fi
 
 install -d -m 750 /etc/polkit-1/rules.d
 [ -z "$(getent group polkitd)" ] || chgrp polkitd /etc/polkit-1/rules.d
-install -m 644 "$SRC/deploy/50-unscripted-panel.rules" "$RULES"
-sed -e "s|@BIND@|$BIND|; s|@PORT@|$PORT|; s|@NODE@|$NODE|" "$SRC/deploy/unscripted-panel.service.in" > "$UNIT"
+install -m 644 "$SRC/deploy/50-vicewarden.rules" "$RULES"
+sed -e "s|@BIND@|$BIND|; s|@PORT@|$PORT|; s|@NODE@|$NODE|" "$SRC/deploy/vicewarden.service.in" > "$UNIT"
 systemctl daemon-reload
-systemctl enable --quiet unscripted-panel
-systemctl restart unscripted-panel
+systemctl enable --quiet vicewarden
+systemctl restart vicewarden
 [[ $BIND == *:* ]] && HOST="[$BIND]" || HOST=$BIND
 [ "$BIND" = 0.0.0.0 ] && LOCAL=127.0.0.1 || LOCAL=$HOST
 for _ in $(seq 1 40); do curl -fsS -m 2 "http://$LOCAL:$PORT/api/me" > /dev/null 2>&1 && UP=1 && break; sleep 0.5; done
-[ "${UP:-0}" = 1 ] || { journalctl -u unscripted-panel -n 20 --no-pager -o cat >&2; die "the panel did not start"; }
+[ "${UP:-0}" = 1 ] || { journalctl -u vicewarden -n 20 --no-pager -o cat >&2; die "the panel did not start"; }
 
 echo
 echo "The panel is running: http://$LOCAL:$PORT"
